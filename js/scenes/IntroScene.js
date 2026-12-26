@@ -40,7 +40,7 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
     rig.play('fidget');
     rig.showSlot('gun', false);
     this.gateRig = rig;
-    this.gateTxt = GS.text(this, W / 2, fy + 28, 'НАЖМИ ЛЮБУЮ КЛАВИШУ', { color: '#b4ff5a', origin: [0.5, 0.5], scale: 2 });
+    this.gateTxt = GS.text(this, W / 2, fy + 28, GS.Touch ? 'КОСНИСЬ ЭКРАНА' : 'НАЖМИ ЛЮБУЮ КЛАВИШУ', { color: '#b4ff5a', origin: [0.5, 0.5], scale: 2 });
     this.gateObjs = [glow, floor, rig, this.gateTxt];
     this.quackLoop = -1;
   }
@@ -239,7 +239,7 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
     v.muted = GS.Synth.muted;
     v.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#000;z-index:20';
     const hint = document.createElement('div');
-    hint.textContent = 'ЛЮБАЯ КЛАВИША — ПРОПУСТИТЬ';
+    hint.textContent = GS.Touch ? 'КОСНИСЬ, ЧТОБЫ ПРОПУСТИТЬ' : 'ЛЮБАЯ КЛАВИША — ПРОПУСТИТЬ';
     hint.style.cssText = 'position:fixed;right:16px;bottom:12px;z-index:21;font:bold 12px/1 monospace;letter-spacing:1px;'
       + 'color:#b4ff5a;opacity:0;transition:opacity .6s;pointer-events:none;text-shadow:0 0 6px #000';
     document.body.append(v, hint);

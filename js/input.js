@@ -36,6 +36,7 @@ GS.Controls = class Controls {
     this.prevSys = {};
     this.sys = {};
     this.frame = -1;
+    GS.Touch?.attach(scene);
   }
 
   blank() {
@@ -59,6 +60,7 @@ GS.Controls = class Controls {
   // Вызывать один раз за кадр в начале update сцены.
   update() {
     this.frame++;
+    const touch = GS.Touch?.read(this.scene);
     for (let i = 0; i < 2; i++) {
       const lay = this.layoutFor(i);
       const down = (list) => list.some((n) => this.keys[n] && this.keys[n].isDown);
@@ -81,6 +83,11 @@ GS.Controls = class Controls {
         cur.superHeld = cur.superHeld || b(3) || b(5);
         cur.padStart = b(9);
       }
+      if (touch && i === 0) {
+        if (touch.flight) cur.flight=touch.flight;
+        for (const dir of ['left','right','up','down']) if (touch[dir]) cur[dir]=true;
+        for (const action of ['jump','shoot','special','super']) if (touch[action]) cur[action+'Held']=true;
+      }
       const p = this.prev[i];
       cur.jump = cur.jumpHeld && !p.jumpHeld;
       cur.shoot = cur.shootHeld && !p.shootHeld;
@@ -94,8 +101,8 @@ GS.Controls = class Controls {
     const k = this.keys;
     const s = {
       confirm: k.ENTER.isDown || k.SPACE.isDown || k.Z.isDown || this.state[0].jumpHeld || this.state[1].jumpHeld,
-      back: k.ESC.isDown || k.BACKSPACE.isDown,
-      pause: k.ESC.isDown || k.P.isDown || !!this.state[0].padStart || !!this.state[1].padStart,
+      back: !!touch?.back || k.ESC.isDown || k.BACKSPACE.isDown,
+      pause: !!touch?.pause || k.ESC.isDown || k.P.isDown || !!this.state[0].padStart || !!this.state[1].padStart,
       f1: k.F1.isDown,
       f2: k.F2.isDown,
       up: this.state[0].up || this.state[1].up,

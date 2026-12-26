@@ -29,6 +29,7 @@ GS.Save = (() => {
   } catch (e) { /* без сохранений */ }
 
   function write() {
+    if (GS.QUERY.move==='victory') return; // Просмотр финала не меняет рекорды кампании.
     try { window.localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* без сохранений */ }
   }
 

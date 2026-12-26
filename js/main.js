@@ -1,7 +1,11 @@
 // Точка входа. Внутреннее разрешение 640×360, целочисленное увеличение под окно — пиксели остаются квадратными.
 (() => {
   const crispZoom = () => {
-    const w = window.innerWidth, h = window.innerHeight;
+    const w = innerWidth, h = innerHeight;
+    if (GS.Touch) {
+      const host=document.getElementById('game');
+      return Math.min(host.clientWidth/GS.W,host.clientHeight/GS.H);
+    }
     const fit = Math.min(w / GS.W, h / GS.H);
     if (!GS.Save.data.settings.crisp) return Math.max(0.5, fit);
     return fit >= 1 ? Math.floor(fit) : Math.max(0.5, fit);
@@ -12,7 +16,7 @@
     const scale = GS.game.scale, zoom = crispZoom();
     const level = GS.level;
     const wide = level instanceof GS.LevelScene && !level.isBoss;
-    const width = wide ? Math.max(GS.W, Math.min(level.worldW, 2 * Math.ceil(innerWidth / zoom / 2))) : GS.W;
+    const width = wide ? Math.max(GS.W, Math.min(level.worldW, 2 * Math.ceil((GS.Touch ? document.getElementById("game").clientWidth : innerWidth) / zoom / 2))) : GS.W;
     if (scale.width !== width) scale.resize(width, GS.H);
     scale.setZoom(zoom);
     if (wide) level.bg.resize(width);

@@ -5,8 +5,8 @@ GS.EndingScene = class EndingScene extends Phaser.Scene {
   create() {
     this.leaving = false;
     const W = GS.W, H = GS.H;
-    const wasLocked = !GS.Save.yurichUnlocked();
-    GS.Save.data.finished = true;
+    const wasLocked = !GS.Save.yurichUnlocked() && GS.QUERY.move!=='victory';
+    if (GS.QUERY.move!=='victory') GS.Save.data.finished = true;
     GS.Save.write();
     this.controls = new GS.Controls(this, 1);
     this.cameras.main.setBackgroundColor('#000000');
@@ -20,7 +20,7 @@ GS.EndingScene = class EndingScene extends Phaser.Scene {
       ['ГЕННАДИЧ И САНЯРА', '#ffe14a', 2],
       ['НЕЙРОСЕТЕВЫЕ ПРИКЛЮЧЕНИЯ', '#b4ff5a', 1],
       ['', '', 1],
-      ['ДИЗТЕХАМ ОТВЕТ ДОСТАВЛЕН!', '#ffffff', 2],
+      ['ПОРТАЛ ЗАКРЫТ. ПОЧТИ.', '#ffffff', 2],
       ['', '', 1],
       ['В РОЛЯХ', '#b08cff', 1],
       ['ГЕННАДИЧ — ФРОНТЕНД, КОД И ХОТФИКСЫ', '#4fe03c', 1],

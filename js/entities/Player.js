@@ -475,7 +475,7 @@ GS.Player = class Player {
     if (this.scene.stickers && !this.scene.flags.relicSticker) { this.scene.flags.relicSticker = true; this.scene.stickers.show('relic'); }
   }
 
-  hurt(amount = 1, fromX = null) {
+  hurt(amount = 1, fromX = null, source = null) {
     if (!this.canBeHit) return false;
     if (this.tddGreen) {
       this.invuln = 0.4;
@@ -495,6 +495,11 @@ GS.Player = class Player {
     }
     this.hp -= amount;
     this.scene.stats.hits++;
+    const boss=this.scene.boss;
+    if (GS.QUERY.balance && boss instanceof GS.Max2) {
+      boss.losses.push({hero:this.hero,seconds:+boss.t.toFixed(2),phase:boss.phase,
+        source:source || boss.state,amount,fatal:this.hp<=0});
+    }
     GS.Synth.hurt();
     this.scene.fx.shake(160, 3);
     this.scene.fx.hitstop(60);

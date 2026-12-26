@@ -43,6 +43,10 @@ GS.BootScene = class BootScene extends Phaser.Scene {
   go(t0) {
     if (GS.DEBUG) console.log(`[boot] textures in ${Math.round(performance.now() - t0)} ms`);
     const q = GS.QUERY;
+    if (q.comic === 'ending') {
+      this.scene.start('Story',{story:'ending',next:{scene:'Title',data:{}}});
+      return;
+    }
     if (q.lab) { this.scene.start('RigLab'); return; }
     // ?duel=1 — сразу гитар-дуэль студии SUNO.
     if (q.duel) {

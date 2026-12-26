@@ -28,9 +28,11 @@ GS.ResultsScene = class ResultsScene extends Phaser.Scene {
     if (st.time <= par && st.deaths === 0 && coinsPct >= 0.75) rank = 'S';
     this.rank = rank;
     const prevBest = GS.Save.data.best[st.levelId];
-    GS.Save.recordLevel(st.levelId, st.time, rank, st.stage - 1);
-    GS.Save.data.deaths += st.deaths;
-    GS.Save.write();
+    if (GS.QUERY.move!=='victory') {
+      GS.Save.recordLevel(st.levelId, st.time, rank, st.stage - 1);
+      GS.Save.data.deaths += st.deaths;
+      GS.Save.write();
+    }
     const s = GS.session.totals;
     s.time += st.time; s.deaths += st.deaths; s.kills += st.kills; s.coins += st.coins;
 
@@ -67,7 +69,7 @@ GS.ResultsScene = class ResultsScene extends Phaser.Scene {
     });
     this.rankTxt = GS.text(this, 505, 112, rank, { color: { S: '#ffd84a', A: '#b4ff5a', B: '#8cf2ff', C: '#ff7ab8' }[rank], origin: [0.5, 0.5], scale: 8 }).setAlpha(0);
     this.rankSub = GS.text(this, 260, 200, GS.LINES.ranks[rank], { color: '#e2e4f0', origin: [0.5, 0] }).setAlpha(0);
-    this.next = GS.text(this, W / 2, H - 20, 'ПРОБЕЛ / ENTER — ДАЛЬШЕ', { color: '#b4ff5a', origin: [0.5, 0.5] }).setAlpha(0);
+    this.next = GS.text(this, W / 2, H - 20, GS.Touch ? '' : 'ПРОБЕЛ / ENTER — ДАЛЬШЕ', { color: '#b4ff5a', origin: [0.5, 0.5] }).setAlpha(0);
     this.stickers = new GS.Stickers(this);
     GS.Music.play('ending');
     this.cameras.main.fadeIn(400, 7, 5, 26);

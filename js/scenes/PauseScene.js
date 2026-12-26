@@ -20,9 +20,9 @@ GS.PauseScene = class PauseScene extends Phaser.Scene {
     this.controls = new GS.Controls(this, 1);
     this.buildMain();
     const L = GS.level;
-    const lines = L && L.players.length > 1 ? [...GS.CONTROLS_TEXT.p1, '', ...GS.CONTROLS_TEXT.p2] : GS.CONTROLS_TEXT.solo;
+    const lines = GS.Touch ? [] : L && L.players.length > 1 ? [...GS.CONTROLS_TEXT.p1, '', ...GS.CONTROLS_TEXT.p2] : GS.CONTROLS_TEXT.solo;
     lines.forEach((l, i) => GS.text(this, 16, 200 + i * 10, l, { color: '#6a6a88' }));
-    GS.text(this, W - 16, H - 16, 'M — ЗВУК ВКЛ/ВЫКЛ', { color: '#6a6a88', origin: [1, 1] });
+    GS.text(this, W - 16, H - 16, GS.Touch ? '' : 'M — ЗВУК ВКЛ/ВЫКЛ', { color: '#6a6a88', origin: [1, 1] });
     this.cool = 0.2;
   }
 

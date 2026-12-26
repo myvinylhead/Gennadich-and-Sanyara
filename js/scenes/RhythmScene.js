@@ -566,7 +566,7 @@ GS.RhythmScene = class RhythmScene extends Phaser.Scene {
     // Подписи клавиш.
     if (!this.keyTxt) {
       const solo = GS.session.players === 1;
-      const labels = solo ? ['D ←', 'F ↓', 'J ↑', 'K →'] : ['A', 'S', 'K ←', 'L →'];
+      const labels = GS.Touch ? ['D','F','J','K'] : solo ? ['D ←', 'F ↓', 'J ↑', 'K →'] : ['A', 'S', 'K ←', 'L →'];
       this.keyTxt = labels.map((t, l) => GS.text(this, this.laneX(l), hitY + 9, t, { color: '#a8acc4', origin: [0.5, 0], depth: 21 }));
       this.comboTxt = GS.text(this, x0 + w + 12, top + 4, '', { color: '#ffd84a', origin: [0, 0], depth: 21 });
     }

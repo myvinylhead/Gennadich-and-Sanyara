@@ -8,6 +8,7 @@ GS.Fx = class Fx {
       dust: mk('fx/dust', { lifespan: 380, speed: { min: 15, max: 55 }, angle: { min: 200, max: 340 }, scale: { start: 1, end: 0 }, alpha: { start: 0.8, end: 0 }, gravityY: -30 }, 29),
       smoke: mk('fx/smoke', { lifespan: 700, speed: { min: 10, max: 40 }, angle: { min: 230, max: 310 }, scale: { start: 1, end: 0.2 }, alpha: { start: 0.7, end: 0 }, gravityY: -40 }),
       spark: mk('fx/spark', { lifespan: 260, speed: { min: 50, max: 150 }, scale: { start: 1, end: 0 } }),
+      impact: mk('fx/spark', { angle: () => this.impactAngle + Math.random()*76-38, lifespan: 155, speed: { min: 65, max: 145 }, scale: { start: 1, end: 0 } }),
       star: mk('fx/star', { lifespan: 700, speed: { min: 40, max: 120 }, angle: { min: 200, max: 340 }, gravityY: 250, scale: { start: 1, end: 0.4 }, rotate: { min: 0, max: 360 } }),
       heart: mk('fx/heart', { lifespan: 900, speed: { min: 20, max: 50 }, angle: { min: 250, max: 290 }, gravityY: -30, alpha: { start: 1, end: 0 } }),
       z: mk('fx/z', { lifespan: 1600, speedX: { min: 4, max: 12 }, speedY: { min: -18, max: -10 }, alpha: { start: 1, end: 0 }, scale: { start: 0.6, end: 1.4 } }),
@@ -28,6 +29,17 @@ GS.Fx = class Fx {
   puff(x, y, n = 4, tint = 0xffffff) { this.e.dust.setParticleTint(tint); this.e.dust.explode(n, x, y); }
   smoke(x, y, n = 3) { this.e.smoke.explode(n, x, y); }
   sparks(x, y, n = 5, tint = 0xffffff) { this.e.spark.setParticleTint(tint); this.e.spark.explode(n, x, y); }
+  // Короткий веер по направлению выстрела. Золотое кольцо отмечает усиленный урон.
+  impact(x,y,vx,vy,color,critical) {
+    const emitter=this.e.impact, angle=Math.atan2(vy,vx)*180/Math.PI;
+    emitter.setParticleTint(critical ? 0xffdf64 : color);
+    this.impactAngle=angle;
+    emitter.explode(critical ? 7 : 3,x,y);
+    if (critical && !(this.impactCooldown>0)) {
+      this.impactCooldown=.12;
+      this.ring(x,y,{color:0xffe890,to:1.15,ms:155});
+    }
+  }
   stars(x, y, n = 5) { this.e.star.explode(n, x, y); }
   hearts(x, y, n = 2) { this.e.heart.explode(n, x, y); }
   zzz(x, y) { this.e.z.explode(1, x, y); }
@@ -79,6 +91,9 @@ GS.Fx = class Fx {
     if (Math.random() < 0.5) GS.Synth.glitch();
   }
 
-  update(dt) { if (this.hitstopT > 0) this.hitstopT -= dt; }
+  update(dt) {
+    this.impactCooldown=Math.max(0,(this.impactCooldown || 0)-dt);
+    if (this.hitstopT > 0) this.hitstopT -= dt;
+  }
   get frozen() { return this.hitstopT > 0; }
 };

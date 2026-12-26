@@ -56,8 +56,13 @@ GS.Ship = class Ship {
     // Движение: резкое, с лёгким сглаживанием; в «мусорных данных» управление инвертировано.
     let dx = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     let dy = (inp.down ? 1 : 0) - (inp.up ? 1 : 0);
+    if (inp.flight) {
+      // Перетаскивание относительно исходной точки, без скачка корабля под палец.
+      dx=(inp.flight.x-this.x)/32;
+      dy=(inp.flight.y-this.y)/32;
+    }
     if (sc.inGlitch(this.y)) { dx = -dx; dy = -dy; }
-    const len = Math.hypot(dx, dy) || 1;
+    const len = Math.max(1,Math.hypot(dx, dy));
     const sp = T.speed * (this.rollT > 0 ? this.S.special.boost || 1 : 1) * (this.coffeeT > 0 ? GS.TUNING.coffee.speedMul : 1);
     const k = Math.min(1, dt * 18);
     this.vx += (dx / len * sp - this.vx) * k;

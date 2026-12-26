@@ -314,8 +314,13 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
       if (es.enemy instanceof GS.Popup && !es.enemy.appeared) return;
       if (es.boss && es.boss.canHitShot && !es.boss.canHitShot(s)) return;
       s.hits.add(es.enemy);
-      es.enemy.hit(s.damage, s.x, s);
-      this.fx.sparks(s.x, s.y, 3, GS.hex(s.owner ? s.owner.cfg.color : '#ffffff'));
+      const critical = es.boss instanceof GS.Max2
+        ? es.boss.weak || es.boss.state==='stun'
+        : this.diagnoseT>0 && es.enemy instanceof GS.Enemy;
+      const {x:vx,y:vy}=s.body.velocity;
+      if (es.enemy.hit(s.damage, s.x, s)!==false) {
+        this.fx.impact(s.x,s.y,vx,vy,GS.hex(s.owner?.cfg?.color || '#ffffff'),critical);
+      }
       if (s.hits.size > s.pierce) this.shots.kill(s);
     };
     ph.add.overlap(this.shots.player, this.enemySprites, (a, b) => {
@@ -328,7 +333,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
       if (!p || !p.canBeHit) return;
       if (s.kind === 'grenade') { this.shots.kill(s); return; }
       if (s.kind === 'strike') { p.addStrike(s.x); this.shots.kill(s); return; }
-      p.hurt(s.damage, s.x);
+      p.hurt(s.damage, s.x, s.kind);
       if (s.kind !== 'wave') this.shots.kill(s);
     });
     ph.add.overlap(this.shots.enemy, this.mechSprites, (a, b) => { const [s, ms] = pick(a, b, isShot); if (!s.active) return; ms.mech.hurt(1); this.shots.kill(s); });
@@ -341,7 +346,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
         return;
       }
       if (e instanceof GS.Popup && !e.appeared) return;
-      p.hurt(e.contact, e.center.x);
+      p.hurt(e.contact, e.center.x, es.boss ? es.boss.state : e.constructor.name);
     });
     ph.add.overlap(this.mechSprites, this.enemySprites, (a, b) => {
       const [ms, es] = pick(a, b, (o) => !!o.mech);
@@ -567,6 +572,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
 
   respawnAll() {
     if (this.respawning) return;
+    this.boss?.reportAttempt?.('retry');
     this.respawning = true;
     const cam = this.cameras.main;
     cam.fadeOut(350, 7, 5, 26);
@@ -713,8 +719,15 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
   }
 
   onBossDying() {
+    if (this.boss instanceof GS.Max2) {
+      this.boss.reportAttempt('win');
+      for (const shot of this.shots.player.getChildren()) this.shots.kill(shot,false);
+      for (const e of this.enemies) {
+        if (e.alive && e.summoned) { e.alive=false; e.destroy(); }
+      }
+    }
     this.enemies.forEach((e) => { if (e.alive) e.die(); });
-    this.shots.enemy.children.each((s) => { if (s.active) this.shots.kill(s); });
+    this.shots.enemy.children.each((s) => { if (s.active) this.shots.kill(s, !(this.boss instanceof GS.Max2)); });
   }
 
   onBossDefeated(x, y) {

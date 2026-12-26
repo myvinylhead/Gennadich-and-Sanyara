@@ -16,6 +16,7 @@ GS.MaxArena = class MaxArena {
       if (tile.index >= GS.TILES.ONEWAY && tile.index <= GS.TILES.ONEWAY+3)
         this.current.set(tile.y*40+tile.x,tile.index);
     });
+    this.original = new Map(this.current);
     this.practice = GS.QUERY.move === 'arena';
     this.fixed = this.practice && [1,2,3].includes(Number(GS.QUERY.layout));
     if (this.fixed) {
@@ -32,6 +33,18 @@ GS.MaxArena = class MaxArena {
       const left = this.boss.edge === 0 ? 40-x-n : x;
       for (let i=0;i<n;i++) this.next.set(y*40+left+i,GS.TILES.ONEWAY+(i===0?0:i===n-1?2:1));
     }
+    this.prepareDiff();
+  }
+
+  restore() {
+    this.nextIndex = -1;
+    this.next = this.original;
+    this.prepareDiff();
+    this.apply(true, GS.W);
+    this.g.destroy();
+  }
+
+  prepareDiff() {
     const diff = (from,to) => [...from.keys()].filter(k=>!to.has(k))
       .map(k=>({x:(k%40)*16,y:Math.floor(k/40)*16}));
     this.out = diff(this.current,this.next);
@@ -46,7 +59,7 @@ GS.MaxArena = class MaxArena {
     GS.Synth.claw();
   }
 
-  apply(animate) {
+  apply(animate, edge = this.boss.edge) {
     const sc=this.sc;
     for (const {x,y} of this.out) sc.layer.removeTileAt(x/16,y/16);
     for (const [k,id] of this.next) {
@@ -55,8 +68,8 @@ GS.MaxArena = class MaxArena {
       tile.setCollision(false,false,true,false);
     }
     // Если гигант занял левую сторону, кошка переходит на зеркальную лестницу.
-    if (this.boss.edge!==this.catEdge) {
-      this.catEdge=this.boss.edge;
+    if (edge!==this.catEdge) {
+      this.catEdge=edge;
       const cat=sc.pickups.find(item=>item.kind==='cat' && !item.taken);
       if (cat) {
         cat.sprite.body.reset(GS.W-cat.sprite.x,cat.sprite.y);

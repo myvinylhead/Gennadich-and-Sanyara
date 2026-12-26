@@ -1,0 +1,46 @@
+.mobile body,.mobile #game {height:100dvh;touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#pad {
+  position:fixed; z-index:12; pointer-events:none; touch-action:none;
+  inset:max(5px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+  --u:clamp(44px,14vmin,76px); --step:calc(var(--u) + 7px);
+}
+#pad button {
+  position:absolute; pointer-events:auto; touch-action:none; padding:0; border:2px solid currentColor;
+  background:#100c2bbd;color:#d4cbff; font:bold 12px system-ui; border-radius:15px;
+  min-width:var(--u);height:var(--u);bottom:0; box-shadow:inset 0 -4px #0005;
+  -webkit-tap-highlight-color:transparent;
+}
+#pad button.on {background:#6650b6ed;color:white;box-shadow:0 0 12px #9f75ff}
+#pad .stick {left:4px;bottom:5px;width:calc(var(--u)*2.22);height:calc(var(--u)*2.22);border-radius:50%;background:#130b304f;display:grid;place-items:center;border-color:#c3afff99}
+#pad i {width:40%;height:40%;background:#cbbaffad;border:2px solid #fff9;border-radius:50%;pointer-events:none}
+#pad .shoot,#pad .jump,#pad .special,#pad .super {width:calc(var(--u)*1.22);border-radius:36%;font-size:clamp(10px,2.7vmin,14px)}
+#pad .shoot,#pad .ok {right:0;color:#beff65}
+#pad .jump {right:calc(var(--u)*1.34);color:#89efff}
+#pad .special {right:0;bottom:var(--step);color:#ffcb5b}
+#pad .super {right:calc(var(--u)*1.34);bottom:var(--step);color:#ff8dac}
+#pad.Shmup .super,#pad.Shmup .special {bottom:0}
+#pad .pause,#pad .full {right:0;top:0;min-width:44px;height:44px;font-size:21px}
+#pad .left {left:0}
+#pad .right {left:calc(var(--step)*2)}
+#pad .up {left:var(--step);bottom:var(--step)}
+#pad .down {left:var(--step)}
+#pad :is(.left,.right,.up,.down,.ok) {font-size:20px}
+#pad :is(.back,.resume) {left:0;top:0;height:44px;padding:0 10px}
+#pad :is(.next,.skip,.exit) {right:0;min-height:44px;height:12vmin;padding:0 10px}
+#pad .skip {top:0}
+#pad.Story .next {inset:0;width:100%;height:100%;border:none;color:transparent;background:transparent;box-shadow:none}
+#pad.Rhythm .super {right:0;bottom:0}
+#pad button[class^=lane] {width:var(--u);font-size:18px;border-radius:50%;height:var(--u)}
+#pad .lane0 {left:0;color:#a8ff63}
+#pad .lane1 {left:var(--step);color:#d070ff}
+#pad .lane2 {right:calc(var(--step)*2.4);color:#8cf2ff}
+#pad .lane3 {right:calc(var(--step)*1.4);color:#ffda4a}
+@media (orientation:portrait) {
+  .mobile body:after {content:'↻  Поверни телефон для игры';position:fixed;top:12%;width:100%;text-align:center;color:#c7ff70;font:bold 16px system-ui;pointer-events:none}
+  #pad.Rhythm .super {bottom:var(--step)}
+}
+.mobile #game {position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);width:auto;height:auto}
+#pad .track {position:fixed;top:17%;height:79%;min-width:0;border:none;background:transparent;box-shadow:none}
+#pad .flight {inset:0;width:100%;height:100%;background:transparent;box-shadow:none;border:none}
+#pad :is(.pause,.super,.special,.stick) {z-index:1}
+#pad button[class^=lane] {z-index:1}

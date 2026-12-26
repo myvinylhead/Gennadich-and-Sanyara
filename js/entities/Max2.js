@@ -1,9 +1,11 @@
-// MAX-02–10. Обе формы Мега-опоссума. Координаты костей на сетке tools/max2-art.sh.
+// MAX-02–12. Обе формы Мега-опоссума. Координаты костей на сетке tools/max2-art.sh.
 GS.Max2 = class Max2 {
   constructor(scene, x) {
     this.scene = scene;
     this.hp = this.maxHp = scene.players.length > 1 ? 340 : 200;
     this.phase = 1;
+    this.hits = 0;
+    this.losses = [];
     this.summonPool = [];
     this.casts = 0;
     this.portals = [];
@@ -78,6 +80,7 @@ GS.Max2 = class Max2 {
       this.body.setVelocityX(0);
       this.contact = 0;
     }
+    this.hits++;
     this.scene.addTeam(GS.TUNING.team.perHit * .5);
     GS.Synth.hit();
     // Очередь не должна превращать силуэт в стробоскоп.
@@ -92,9 +95,11 @@ GS.Max2 = class Max2 {
     if (!this.hp) {
       this.alive = false;
       if (this.giant) {
+        this.scene.hud?.showBoss(false);
         this.arena.g.clear();
         this.fx.clear();
         this.weak = null;
+        this.contactBoxes = [];
         this.lastSink = this.skull.y-164;
         this.lastPawAngle = this.paw.angle;
         this.lastPitch = this.skull.angle;
@@ -105,12 +110,22 @@ GS.Max2 = class Max2 {
         this.lastBack = 256 - (this.giant.x-this.edge)*this.facing;
         this.scene.frozenInput = true;
       }
-      this.setState('dying', this.giant ? 3.2 : .95);
+      this.setState('dying', this.giant ? 6.35 : .95);
       this.closePortals();
       this.scene.onBossDying();
       GS.Synth.roar();
     }
     return true;
+  }
+
+  reportAttempt(result) {
+    if (!GS.QUERY.balance || this.reported) return;
+    this.reported=true;
+    console.info('[MAX-12]', JSON.stringify({
+      result, exercise:GS.QUERY.move || null, heroes:this.scene.players.map(p=>p.hero),
+      seconds:+this.t.toFixed(2), hitsOnBoss:this.hits, remainingHP:this.hp,
+      damageEvents:this.losses, phase:this.phase
+    }));
   }
 
   target() {
@@ -1150,6 +1165,53 @@ GS.Max2 = class Max2 {
     if (at(1.47)) this.stamp();
     if (at(2.3)) { this.stamp(); sc.fx.puff(this.edge+this.facing*210,sc.floorY,18); }
     if (at(2.72)) GS.Synth.blip(1.5);
+
+    // Куб уже на полу. Силуэт гаснет, затем в обратном порядке идут шесть поз роста.
+    const d = this.facing, floor = sc.floorY, x = this.edge + d * 119;
+    if (t < 2.48) return;
+    const dim = e(2.48,.46);
+    this.giant.setAlpha(1 - dim);
+    if (at(2.48)) {
+      this.shrink = sc.add.image(x, floor, 'max2/step5').setOrigin(.5,1).setDepth(27);
+      sc.fx.ring(x,floor-86,{color:0xbaffec,to:3,ms:420});
+      GS.Synth.portal();
+    }
+    if (t < 3.64) {
+      const k=e(2.76,.88);
+      this.shrink.setTexture('max2/step'+Math.round(5*(1-k)))
+        .setAlpha(dim).setScale(-d*(1.08-.66*k),1-.61*k);
+      if (Math.floor(t*15)!==Math.floor((t-dt)*15)) {
+        sc.fx.burst(x,floor-154+110*k,3,['w','v','g']);
+        GS.Synth.blip(1.65-k);
+      }
+      return;
+    }
+    if (at(3.64)) {
+      this.shrink.destroy();
+      this.arena.restore();
+      this.rig.setVisible(true).setDepth(28);
+      this.tail.setVisible(true);
+      this.rig.list.forEach(part=>part.clearTint());
+    }
+    // Кувырок на спину. На слове «лёг» хвост выдаёт притворщика.
+    const roll=e(3.64,.52), hop=Math.sin(Math.PI*roll);
+    const flop=Math.sin(Math.PI*e(4.16,.33));
+    this.rig.setPosition(x+d*48*roll,floor-49*roll-68*hop-10*flop)
+      .setScale(-d*.78,.78-.09*flop).setAngle(d*180*roll);
+    this.tail.angle=12+24*Math.sin(t*16)*e(4.65,.25);
+    this.legs.forEach((leg,i)=>leg.angle=14*Math.sin(t*11+i*2));
+    if (at(4.16)) {
+      sc.fx.puff(this.rig.x,floor,10);
+      GS.Synth.stomp();
+    }
+    if (at(4.33)) {
+      const speaker={voice:.85,headPoint:()=>({x:this.rig.x,y:floor-69})};
+      sc.chatter.say(speaker,'Я НЕ ПРОИГРАЛ. Я ПРИЛЁГ.',{
+        priority:true, time:1.9, speaker:'МЕГА-ОПОССУМ', bg:0x301b49, color:'#fff3ae'
+      });
+    }
+    if (at(6.08)) sc.fx.burst(this.rig.x,floor-21,12,['w','v']);
+    this.rig.setAlpha(1-e(6.08,.25));
   }
 
   update(dt) {
@@ -1161,13 +1223,18 @@ GS.Max2 = class Max2 {
       sc.onBossPhase(2);
     }
     if (this.phase < 3 && (this.transforming || (GS.QUERY.move === 'growth' && this.state === 'idle'))) this.beginGrowth();
-    if (['bite','arena','laser','rage'].includes(GS.QUERY.move) && this.state === 'idle' && !this.giant) {
+    if (['bite','arena','laser','rage','victory'].includes(GS.QUERY.move) && this.state === 'idle' && !this.giant) {
       this.hp = this.maxHp/2;
       this.facing = -1;
       this.edge = GS.W;
       this.createGiant();
       this.startGiant();
       if (GS.QUERY.move==='rage') this.startCross(true);
+      if (GS.QUERY.move==='victory') {
+        this.phase=4;
+        this.hp=1;
+        this.hit(20);
+      }
     }
     this.t += dt;
     // Убираем длинные реплики бездействия поверх пасти и лап.
@@ -1355,6 +1422,7 @@ GS.Max2 = class Max2 {
           this.state = 'dead';
           this.destroyed = true;
           if (this.giant) {
+            this.giant.destroy();
             this.spit.destroy();
             sc.frozenInput = false;
           } else {

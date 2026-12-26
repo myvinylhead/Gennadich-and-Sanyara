@@ -56,6 +56,10 @@ GS.SelectScene = class SelectScene extends Phaser.Scene {
       this.updateStage();
     }
     this.hint = GS.text(this, W / 2, H - 12, this.players > 1 ? 'ОГОНЬ — ГОТОВ   ESC — НАЗАД' : this.pickStage ? '↑ ↓ ЭТАП   ← → ГЕРОЙ   ПРОБЕЛ / ENTER — В БОЙ   ESC — НАЗАД' : '← → ВЫБОР   ПРОБЕЛ / ENTER — В БОЙ   ESC — НАЗАД', { color: '#a8acc4', origin: [0.5, 0.5] });
+    if (GS.Touch) {
+      this.slots[0].ctrl.forEach(t=>t.setVisible(false));
+      this.hint.setText(this.players>1 ? 'ИГРОК 2 — ГЕЙМПАД ИЛИ КЛАВИАТУРА' : '← → ГЕРОЙ     ОК — В БОЙ');
+    }
     GS.Music.play('theme');
     this.cameras.main.fadeIn(300, 7, 5, 26);
   }
