@@ -308,8 +308,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
 
     // Попадания.
     const isShot = (o) => o && o.kind !== undefined && o.hits !== undefined;
-    ph.add.overlap(this.shots.player, this.enemySprites, (a, b) => {
-      const [s, es] = pick(a, b, isShot);
+    this.hitEnemyWithShot = (s, es) => {
       if (!s.active || !es.enemy || !es.enemy.alive) return;
       if (s.hits.has(es.enemy)) return;
       if (es.enemy instanceof GS.Popup && !es.enemy.appeared) return;
@@ -318,6 +317,9 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
       es.enemy.hit(s.damage, s.x, s);
       this.fx.sparks(s.x, s.y, 3, GS.hex(s.owner ? s.owner.cfg.color : '#ffffff'));
       if (s.hits.size > s.pierce) this.shots.kill(s);
+    };
+    ph.add.overlap(this.shots.player, this.enemySprites, (a, b) => {
+      this.hitEnemyWithShot(...pick(a, b, isShot));
     });
     ph.add.overlap(this.shots.enemy, this.playerGroup, (a, b) => {
       const [s, ps] = pick(a, b, isShot);
@@ -345,6 +347,8 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
       const [ms, es] = pick(a, b, (o) => !!o.mech);
       const e = es.enemy;
       if (!e || !e.alive) return;
+      // Контакт с гигантом обрабатывается по силуэту в Max2.resolveContact.
+      if (es === this.boss?.sprite && this.boss.giant) return;
       e.hit(0.5, ms.x, null);
       if (e.contact > 1) ms.mech.hurt(1);
     });
@@ -622,6 +626,31 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     const def = this.def;
     const Boss = { pizza: GS.PizzaBoss, archbishop: GS.ArchbishopBoss, opossum: GS.OpossumMax, mama: GS.MamaOpossum, max2: GS.Max2 }[def.boss];
     this.boss = Boss ? new Boss(this, s.x, s.cy) : new GS.Opossum(this, s.x, s.y);
+    if (def.id === 'boss') {
+      // Три блока на высоту тарана. Выше сохраняем невидимую границу арены.
+      const floorRow = this.L.h - 2;
+      const wallTop = floorRow - 3;
+      this.layer.forEachTile(tile => {
+        if (tile.x !== 0 && tile.x !== this.L.w - 1) return;
+        if (tile.y < wallTop) tile.visible = false;
+        else if (tile.y === wallTop) tile.index = GS.TILES.RUIN + (1 | 2 | 8);
+        else if (tile.y >= floorRow) tile.index = GS.TILES.GROUND + (tile.y === floorRow ? 1 : 0);
+      });
+      const steel = this.add.graphics().setDepth(3);
+      for (const x of [0, this.worldW - 16]) {
+        const y = wallTop * 16;
+        steel.fillStyle(0x28283e).fillRect(x, y, 16, 48);
+        for (let i = 0; i < 3; i++) {
+          const top = y + i * 16;
+          steel.fillStyle(0x747694).fillRect(x + 1, top, 14, 14);
+          steel.fillStyle(0xb9bbd4).fillRect(x + 1, top, 14, 2).fillRect(x + 1, top, 1, 13);
+          steel.fillStyle(0x484966).fillRect(x + 2, top + 12, 13, 2);
+          steel.fillStyle(0x303149).fillRect(x + 3, top + 4, 2, 2).fillRect(x + 11, top + 4, 2, 2);
+          steel.fillStyle(0xff6654).fillRect(x + 5, top + 9, 6, 2);
+        }
+      }
+      GS.extendScenery(this);
+    }
     this.enemySprites.add(this.boss.sprite);
     this.boss.sprite.enemy = { alive: true, get harmful() { return def.boss !== 'max2' || this.contact > 0; }, get contact() { return GS.level && GS.level.boss ? GS.level.boss.contact : 1; }, hit: (d, fx, src) => this.boss.hit(d, fx, src), get center() { return GS.level.boss.center; } };
     Object.defineProperty(this.boss.sprite.enemy, 'alive', { get: () => !!(this.boss && this.boss.alive && this.boss.state !== 'sleep') });
@@ -653,8 +682,21 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     this.enemySprites.add(e.sprite);
   }
 
+  dropPhasePizza() {
+    const b = this.boss;
+    const spots = [64,128,192,256,320,384,448,512,576].filter(x =>
+      (!b.alive ? Math.abs(x-GS.W/2)>60 : b.giant ? (x-b.edge)*b.facing>260 : Math.abs(x-b.center.x)>80) &&
+      !this.pickups.some(p => p.kind === 'pizza' && !p.taken && Math.abs(p.sprite.x-x)<48));
+    if (!spots.length) return;
+    const pizza = new GS.Pickup(this, 'pizza', GS.util.pick(spots), -16);
+    pizza.falling = true;
+    this.pickups.push(pizza);
+    this.pickupSprites.add(pizza.sprite);
+    this.tweens.add({ targets: pizza, baseY: this.floorY-14, duration: 950, ease: 'Bounce.out' });
+  }
+
   onBossPhase(n) {
-    if (this.boss instanceof GS.Max2) return;
+    if (this.boss instanceof GS.Max2) { this.dropPhasePizza(); return; }
     const sub = (this.def.bossPhases || {})[n] || (n === 2 ? 'ГЛИТЧИ И ПОПАПЫ' : 'МЕГА-ОПОССУМ: МАКСИМУМ');
     if (this.hud) this.hud.banner('ФАЗА ' + n, '#ff5a4a', sub);
     if (n === 2 && !this.flags.bossMech && this.def.bossMech) {
@@ -676,9 +718,12 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
   }
 
   onBossDefeated(x, y) {
+    if (this.boss instanceof GS.Max2) this.dropPhasePizza();
     if (this.hud) this.hud.showBoss(false);
     this.addScore(10000);
     const a = new GS.Pickup(this, 'artifact', x, y - 20);
+    // Голова героя выше его физического тела. Учитываем касание даже на верхней точке покачивания.
+    if (this.boss instanceof GS.Max2) a.sprite.body.setSize(32, 50, true);
     this.pickups.push(a); this.pickupSprites.add(a.sprite);
     // Летающий босс (пицца) роняет артефакт на пол, наземный — оставляет на месте.
     a.baseY = this.def.bossFloats ? this.floorY - 30 : Math.min(y - 20, this.floorY - 30);
@@ -716,7 +761,6 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
       if (this.boss && this.boss.waitingForStep) {
         // Пока куб лежит на полу, разрешаем подход и прыжок, но не расходуем способности.
         inp = { ...GS.Controls.prototype.blank(), left: inp.left, right: inp.right, jump: inp.jump, jumpHeld: inp.jumpHeld, down: inp.down };
-        this.boss.checkStep(p, inp);
       }
       p.update(dt, inp);
       if (inp.super && this.team >= GS.TUNING.team.max) this.performSuper(p);
@@ -733,10 +777,19 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
       const near = Math.abs(c.x - cxv) < 470 && Math.abs(c.y - cyv) < 330;
       if (e.view) e.view.setVisible(near || e.awakeOnce === true);
       if (!near && !e.awakeOnce) { e.sprite.body.setVelocityX(0); return; }
+      if (e.summoned && e.waitForPortal(dt)) return;
       e.update(dt);
+      if (e.summoned && e.alive) e.pursueHero();
     });
     if (this.enemies.length > 40) this.enemies = this.enemies.filter((e) => e.alive || !e.destroyed);
     if (this.boss && this.boss.state !== 'dead') this.boss.update(dt);
+    // Лапы и спина гиганта выходят за пределы обычной области попаданий.
+    if (this.boss instanceof GS.Max2 && this.boss.weak) {
+      for (const shot of this.shots.player.getChildren()) {
+        if (!this.boss.weak) break;
+        if (shot.active) this.hitEnemyWithShot(shot, this.boss.sprite);
+      }
+    }
     this.pickups.forEach((p) => p.update(dt, time));
     this.objects.forEach((o) => o.update && o.update(dt, time));
     this.grids.forEach((g) => !g.dead && g.update(dt));

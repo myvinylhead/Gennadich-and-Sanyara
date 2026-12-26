@@ -4,7 +4,9 @@ GS.Max2 = class Max2 {
     this.scene = scene;
     this.hp = this.maxHp = scene.players.length > 1 ? 340 : 200;
     this.phase = 1;
-    this.summons = 0;
+    this.summonPool = [];
+    this.casts = 0;
+    this.portals = [];
     this.nextCall = 0;
     if (GS.QUERY.move === 'portal') this.hp *= .75;
     this.storyFight = !['portal', 'charge', 'leap', 'swing'].includes(GS.QUERY.move);
@@ -52,6 +54,9 @@ GS.Max2 = class Max2 {
   }
   start() { this.setState('intro', 0); GS.Synth.roar(); }
   setState(state, duration) {
+    if (this.state === 'exposed') this.weak = false;
+    if (!this.giant && this.state === 'cast') this.rig.moveBelow(this.legs[2], this.legs[3]);
+    if (!this.giant && state === 'cast') this.rig.bringToTop(this.legs[2]);
     this.state = state;
     this.stateT = duration;
     this.elapsed = 0;
@@ -61,15 +66,16 @@ GS.Max2 = class Max2 {
 
   hit(damage) {
     if (this.changingSide || this.transforming || !this.alive || this.state === 'sleep' || this.state === 'intro') return false;
-    if (this.portal && this.portal.alive) damage *= .2;
+    if (this.portals.some(gate => gate.alive)) damage *= .2;
     if (this.giant) {
-      damage *= this.weak ? 2 : .2;
-      if (this.weak) this.scene.fx.sparks(this.weak.x,this.weak.y,5,0xffdb55);
+      damage *= this.weak ? 1 : .1;
     }
     this.hp = Math.max(0, this.hp - damage * (this.state === 'stun' ? 2 : 1));
     if (this.storyFight && this.phase < 3 && this.hp <= this.maxHp / 2) {
       this.hp = this.maxHp / 2;
       this.transforming = true;
+      this.stageX = this.center.x;
+      this.body.setVelocityX(0);
       this.contact = 0;
     }
     this.scene.addTeam(GS.TUNING.team.perHit * .5);
@@ -88,7 +94,6 @@ GS.Max2 = class Max2 {
       if (this.giant) {
         this.arena.g.clear();
         this.fx.clear();
-        this.light.setVisible(false);
         this.weak = null;
         this.lastSink = this.skull.y-164;
         this.lastPawAngle = this.paw.angle;
@@ -101,7 +106,7 @@ GS.Max2 = class Max2 {
         this.scene.frozenInput = true;
       }
       this.setState('dying', this.giant ? 3.2 : .95);
-      if (this.portal) this.portal.close();
+      this.closePortals();
       this.scene.onBossDying();
       GS.Synth.roar();
     }
@@ -154,7 +159,14 @@ GS.Max2 = class Max2 {
         const fresh=reachable.filter(([x])=>x!==this.gateX);
         const otherTier=fresh.filter(([,y])=>y!==this.gateY);
         [this.gateX,this.gateY]=GS.util.pick(otherTier.length ? otherTier : fresh.length ? fresh : reachable);
-        this.setState('cast', .48);
+        this.targets = [[this.gateX, this.gateY]];
+        if (this.casts++ % 2) {
+          const others = spots.filter(([x]) => x !== this.gateX && Math.abs(x-this.center.x)>78);
+          others.sort(([a],[b]) => Math.abs(a-this.gateX)-Math.abs(b-this.gateX));
+          this.targets.push(others[0]);
+        }
+        this.release = null;
+        this.setState('cast', 1.12);
         GS.Synth.blip(.75);
         return;
       }
@@ -263,14 +275,14 @@ GS.Max2 = class Max2 {
     const k = this.state === 'lift' ? .24 + .76 * (this.elapsed / this.duration - .55) / .45 : 1;
     this.tailTo(joint, x, y, k);
   }
-  tailTo(joint, x, y, k, arch = 0) {
+  tailTo(joint, x, y, k) {
     const g = this.cord;
     const dx = (x - joint.x) * k, dy = (y - joint.y) * k;
     const count = Math.ceil(Math.hypot(dx, dy) / 4) + Math.ceil(16 * (1 - k));
     for (let i = 0; i <= count; i++) {
       const t = i / (count || 1);
       const u = Math.round(joint.x + dx * t + 10 * Math.sin(2 * Math.PI * t) * (1 - k));
-      const v = Math.round(joint.y + dy * t - arch * Math.sin(Math.PI * t));
+      const v = Math.round(joint.y + dy * t);
       const r = 5 - 2 * t;
       g.fillStyle(0x291332).fillCircle(u, v, r + 1);
       g.fillStyle(i % 2 ? 0xf47392 : 0xcf476c).fillCircle(u, v, r);
@@ -305,6 +317,9 @@ GS.Max2 = class Max2 {
     } else if (this.state === 'swing') {
       const theta = this.side * Math.cos(GS.util.lerp(this.swingPhase, 2 * Math.PI, k));
       const pos = this.swingPoint(theta);
+      // После зацепа хвост вытягивается под весом тела. Внизу морда проходит у пола.
+      const stretch = this.ease(this.elapsed, 0, .34) * Math.cos(theta) ** 3;
+      pos.y += (this.scene.floorY - 60 - 214) * stretch;
       const load = Math.min(1, this.elapsed / .36);
       this.tilt = GS.util.lerp(this.startAngle, this.facing * Math.PI / 2 - theta, load * load * (3 - 2 * load));
       const upright = Math.abs(Math.sin(this.tilt));
@@ -313,8 +328,8 @@ GS.Max2 = class Max2 {
       this.contact = 1;
       if (this.stateT < .8) {
         if (this.goal == null) this.mark(p);
-        this.shadow();
       }
+      this.shadow();
       if (k === 1) {
         this.fly('dive', .78);
         this.body.setSize(90, 48);
@@ -337,17 +352,17 @@ GS.Max2 = class Max2 {
     this.transforming = sc.frozenInput = true;
     this.phase = 3;
     this.setState('growth', 6.85);
-    this.startX = this.center.x;
+    // В упражнении «Рост» переход запускается без попадания.
+    this.stageX ??= this.center.x;
     this.startY = this.center.y;
     this.startAngle = this.tilt;
-    this.facing = this.startX < GS.W / 2 ? 1 : -1;
+    this.facing = this.stageX < GS.W / 2 ? 1 : -1;
     this.edge = this.facing > 0 ? 0 : GS.W;
-    this.stageX = this.edge + this.facing * GS.util.clamp(Math.abs(this.startX-this.edge), 96, 196);
     this.sprite.noTiles = true;
     this.body.setAllowGravity(false).setVelocity(0, 0);
     this.body.setSize(90, 48);
     this.tilt = 0;
-    if (this.portal) { this.portal.close(); this.portal = null; }
+    this.closePortals();
     for (const e of sc.enemies) {
       if (!e.alive || !e.summoned) continue;
       sc.fx.burst(e.center.x, e.center.y, 8, ['v', 'g']);
@@ -361,15 +376,11 @@ GS.Max2 = class Max2 {
 
   }
 
-  checkStep(hero, input) {
-    if (!hero.alive || hero.bubbleState) return;
-    const dx = this.dropX - hero.center.x;
-    const direction = Number(!!input.right) - Number(!!input.left);
-    // Физика применяет ввод на следующем шаге, в том числе при коротком нажатии.
-    const previous = this.stepDistances.get(hero);
-    if (previous > Math.abs(dx)) this.approaching = true;
-    if (direction * dx > 0) this.stepDistances.set(hero, Math.abs(dx));
-    else this.stepDistances.delete(hero);
+  nearArtifact(hero) {
+    // Куб лежит на полу. Пробежка по платформе над ним не будит босса.
+    return hero.alive && !hero.bubbleState &&
+      Math.abs(hero.center.x - this.dropX) <= 48 &&
+      Math.abs(hero.body.bottom - this.scene.floorY) <= 20;
   }
 
   // Ключевые позы задаются в секундах. Соседние движения перекрываются.
@@ -389,19 +400,20 @@ GS.Max2 = class Max2 {
     }
     const land = e(0,.42), buckle = e(.38,.39) - e(2.42,.34);
     const settle = Math.sin(Math.PI * e(.77,.28));
-    const x = this.startX + (this.stageX - this.startX) * land;
+    const x = this.stageX;
     this.place(x, this.startY + (floor - 24 - this.startY) * land);
-    this.fx.setDepth(24).fillStyle(0x09051c,.24 * land * (1-e(5.6,1))).fillRect(0,0,GS.W,GS.H);
+    this.arenaShade = .24 * land * (1-e(5.6,1));
+    this.fx.setDepth(24).fillStyle(0x09051c,this.arenaShade).fillRect(0,0,GS.W,GS.H);
     if (at(.77)) {
       sc.fx.puff(x + d*33,floor,9);
       GS.Synth.stomp();
-      const sites = [110,145,178].map(distance => x + d*distance);
-      this.dropX = sites.find(cx => sc.players.every(h => Math.abs(h.center.x - cx) > 32)) || sites[0];
+      const sites = [110,145,178,225,270,315,360].map(distance => x + d*distance)
+        .filter(cx => cx >= 40 && cx <= GS.W - 40);
+      this.dropX = sites.find(cx => sc.players.every(h => Math.abs(h.center.x - cx) > 52)) || sites[0];
     }
     if (at(1.12) && p) p.say('Всё? Победили?', { ...speech, time: 1.15 });
     if (at(1.54)) { GS.Synth.blip(1.6); sc.fx.ring(this.dropX, floor-12, {color:0xbc71ff,to:1.2}); }
     if (!this.approaching && t >= 2.12 && !this.waitingForStep) {
-      this.stepDistances = new Map();
       sc.frozenInput = false;
       this.waitingForStep = true;
       this.waitStart=this.t;
@@ -491,6 +503,7 @@ GS.Max2 = class Max2 {
         this.transforming = sc.frozenInput = false;
         this.fx.setDepth(27);
         this.startGiant();
+        sc.onBossPhase(3);
       }
     }
   }
@@ -512,7 +525,6 @@ GS.Max2 = class Max2 {
     this.skull.add([this.jaw,this.crown,this.earTip,this.snout,this.eye,this.lid]);
     this.shoulder = sc.add.image(449,278,'max2/shoulder').setOrigin(280/410,1);
     this.farPaw = sc.add.image(100,33,'max2/paw').setOrigin(0).setScale(.88).setTint(0x877197);
-    this.light = sc.add.image(0,0,'glow/gold').setDepth(28).setBlendMode(Phaser.BlendModes.ADD).setVisible(false);
     this.paw = sc.add.image(0,0,'max2/paw').setOrigin(0);
     this.curl = sc.add.image(0,0,'max2/curl').setOrigin(348/410,129/252);
     this.giant.add([this.curl,this.shoulder,this.farPaw,this.skull,this.paw]);
@@ -582,6 +594,7 @@ GS.Max2 = class Max2 {
     this.biteTurn = 0;
     this.queue=[];
     this.openingDone=false;
+    this.movesToCast=1;
     this.lastSeries=null;
     this.giantAttack();
   }
@@ -595,7 +608,6 @@ GS.Max2 = class Max2 {
   // К моменту смены края все опасности старой позы должны исчезнуть.
   startCross(rage=false) {
     this.weak=null;
-    this.light.setVisible(false);
     this.fx.clear();
     this.arena.g.clear();
     this.contactBoxes=[];
@@ -611,6 +623,8 @@ GS.Max2 = class Max2 {
     this.turned=false;
     this.setState(rage?'rage':'cross',rage?3.16:2.48);
     if (rage) {
+      this.closePortals();
+      this.movesToCast=1;
       this.phase=4;
       this.hp=this.maxHp*.25;
       this.queue=[];
@@ -661,7 +675,7 @@ GS.Max2 = class Max2 {
     // Если герой остался у стены, лапа мягко вытесняет его, не раня.
     const margin=22+60*peek+171*emerge;
     for(const p of this.fighters()) {
-      const b=p.body, overlap=margin-(b.center.x-this.edge)*this.facing;
+      const b=(p.inMech || p).body, overlap=margin-(b.center.x-this.edge)*this.facing;
       if(overlap>0) {
         b.position.x+=this.facing*overlap;
         if(b.velocity.x*this.facing<0) b.velocity.x=0;
@@ -671,6 +685,16 @@ GS.Max2 = class Max2 {
     if (this.stateT<=0) {
       this.place(this.edge+145*this.facing,sc.floorY-134);
       this.setState('giant',rage ? .5 : .23);
+      if (rage) {
+        sc.onBossPhase(4);
+        // Сбрасываем на свободную сторону, сквозь сменные платформы до пола.
+        const x=this.edge+this.facing*Phaser.Math.Between(305,GS.W-64);
+        const crate=new GS.MechCrate(sc,x,0);
+        crate.sprite.body.setAllowGravity(true).setMaxVelocityY(190);
+        sc.physics.add.collider(crate.sprite,sc.layer,null,(sprite,tile)=>tile.pixelY>=sc.floorY);
+        sc.objects.push(crate);
+        sc.crate=crate;
+      }
     }
   }
 
@@ -712,6 +736,20 @@ GS.Max2 = class Max2 {
     const move=this.queue[0];
     const falling=heroes.some(p=>!p.onGround && p.body.velocity.y>0);
     if (falling && this.stateT>-.55) return;
+    if (this.movesToCast<=0 && !this.arena.practice && !['laser','bite'].includes(GS.QUERY.move)) {
+      const count=this.scene.enemies.filter(e=>e.alive && e.summoned).length;
+      if (count<2) {
+        const floor=this.scene.floorY;
+        this.targets=[[this.edge+this.facing*Phaser.Math.Between(308,386),floor]];
+        if (this.phase===4 && !count) this.targets.push([this.edge+this.facing*Phaser.Math.Between(480,564),floor]);
+        this.casts++;
+        this.movesToCast=this.phase===4 ? 2 : 3;
+        this.setState('cast',1);
+        GS.Synth.claw();
+        return;
+      }
+    }
+    this.movesToCast--;
     this.queue.shift();
     if (move==='cross') this.startCross();
     else if (move==='tail') this.arena.start();
@@ -737,11 +775,21 @@ GS.Max2 = class Max2 {
     GS.Synth.claw();
   }
 
-  // Снаряд проходит мимо общей области головы до центра подсветки.
+  // Во время передышки уязвим весь силуэт, включая лапы за пределами головы.
   canHitShot(shot) {
     if (this.changingSide) return false;
     if (!this.weak) return true;
-    return Math.hypot(shot.x-this.weak.x,shot.y-this.weak.y) <= 23;
+    const { x, y } = shot.body.center;
+    const mouth = this.skull.getWorldTransformMatrix().applyInverse(x, y);
+    if (mouth.x >= -184 && mouth.x <= -65 && mouth.y >= -42 && mouth.y <= 26) return true;
+    return this.flashParts.some(([part, key]) => {
+      if (!part.visible) return false;
+      const local = part.getWorldTransformMatrix().applyInverse(x, y);
+      const u = Math.floor(local.x + part.displayOriginX);
+      const v = Math.floor(local.y + part.displayOriginY);
+      return u >= 0 && v >= 0 && u < part.width && v < part.height &&
+        this.scene.textures.getPixelAlpha(u, v, key) > 0;
+    });
   }
 
   // Подъём груди вокруг задних лап. Передние лапы остаются под плечами.
@@ -754,15 +802,7 @@ GS.Max2 = class Max2 {
   }
 
   chargeLaser() {
-    const sc=this.scene;
-    this.laserCount=(this.laserCount || 0)+1;
-    const atRisk=this.fighters().some(p=>!p.onGround || Math.abs(p.center.x-this.edge)<244);
-    const high=GS.QUERY.move==='laser'
-      ? (GS.QUERY.height ? GS.QUERY.height==='high' : this.laserCount%2===0)
-      : atRisk || (this.laserCount>1 && (this.sameHeight>=2 ? !this.high : Math.random()<.5));
-    this.sameHeight=high===this.high ? this.sameHeight+1 : 1;
-    this.high=high;
-    this.beamY=sc.floorY-(high ? 79 : 29);
+    this.beamY = null;
     this.beamHits=new Set();
     this.fired=false;
     this.setState('laser',1.4);
@@ -782,7 +822,19 @@ GS.Max2 = class Max2 {
   }
 
   laserAttack() {
-    const t=this.elapsed, sc=this.scene, g=this.fx, y=this.beamY, d=this.facing;
+    const t=this.elapsed, sc=this.scene, g=this.fx, d=this.facing;
+    // Сначала следим за героем, затем оставляем ему 0,55 с на уклонение.
+    if (this.beamY === null || t < .65) {
+      const target = this.target();
+      const body = target && (target.inMech || target).body;
+      const forced = GS.QUERY.move === 'laser' && GS.QUERY.height;
+      if (forced === 'high' || forced === 'low') {
+        this.beamY = sc.floorY - (forced === 'high' ? 79 : 29);
+      } else if (body) {
+        this.beamY = GS.util.clamp(Math.round(body.center.y), sc.floorY-224, sc.floorY-22);
+      } else if (this.beamY === null) this.beamY = sc.floorY-22;
+    }
+    const y = this.beamY;
     const k=Math.min(1,t/1.2), firing=t>=1.2;
     const recoil=firing ? Math.sin(Math.PI*(t-1.2)/.2) : 0;
     const ease=(start,duration)=>this.ease(t,start,duration);
@@ -791,7 +843,8 @@ GS.Max2 = class Max2 {
     const plant=ease(.12,.52);
     const low=y>sc.floorY-50;
     // Сначала шаг и перенос веса, затем поворот головы вокруг основания шеи.
-    const pitch=5*inhale+(low ? -7 : 6)*lower;
+    const aimPitch = GS.util.clamp(-7 + (sc.floorY-y-29)*.25, -9, 42);
+    const pitch=5*inhale+aimPitch*lower;
     const open=(low ? .3 : .9)*ease(.35,.68);
     const sink=(y-sc.floorY+107+137*Math.sin(pitch*Math.PI/180))*lower-5*inhale;
     const back=10*inhale-29*lower+9*recoil;
@@ -807,6 +860,12 @@ GS.Max2 = class Max2 {
     const x=Math.round(mouth.x), cy=Math.round(mouth.y);
     const end=d>0?GS.W-16:16, left=Math.min(x,end), width=Math.abs(x-end);
     if (!firing) {
+      // Тонкий след заряда показывает уже зафиксированную высоту луча.
+      if (t >= .65) {
+        const warning = ease(.65,.12);
+        g.fillStyle(0xff174e,.13*warning).fillRect(left,y-2,width,5);
+        g.fillStyle(0xff5175,(.45+.4*ease(.98,.2))*warning).fillRect(left,y,width,1);
+      }
       for(let i=0;i<15;i++){
         const u=(i/15+t*1.65)%1, a=i*2.4+t*2;
         const r=(1-u)*46;
@@ -822,7 +881,7 @@ GS.Max2 = class Max2 {
         const actor=p.inMech || p, b=actor.body;
         if (b.right<left || b.left>left+width || b.bottom<=y-4 || b.top>=y+4) continue;
         this.beamHits.add(p);
-        actor.hurt(1,x);
+        actor.hurt(2,x);
       }
     }
     const radius=2+10*k-4*ease(1.05,.14)+3*recoil;
@@ -934,21 +993,25 @@ GS.Max2 = class Max2 {
       this.farPaw.y-=22*Math.sin(Math.PI*this.ease(reach,.12,.87));
     }
     this.earTip.angle=8*load-5*reach+1.6*breathing;
+    if (this.state==='cast') {
+      const swing=e(.24,.23), flight=e(.47,.53);
+      this.paw.y-=66*e(0,.35)*(1-e(.47,.48));
+      this.paw.x+=(24*e(0,.24)-65*swing)*(1-e(.47,.48));
+      const hand=this.paw.getWorldTransformMatrix().transformPoint(94,235);
+      if (t<.47 || !this.releasePoint) this.releasePoint=hand;
+      const from=this.releasePoint;
+      this.targets.forEach(([x,y],i)=>{
+        const px=from.x+(x-from.x)*flight;
+        const py=from.y+(y-7-from.y)*flight-(100+38*i)*4*flight*(1-flight);
+        GS.MaxPortal.disc(this.fx,Math.round(px),Math.round(py),t*14+i);
+      });
+    }
     this.snout.y=-34+Math.round(Math.sin(this.t*9)*(1-reach));
     const matrix=this.skull.getWorldTransformMatrix();
     const mouth=matrix.transformPoint(-140,0);
     const throat=matrix.transformPoint(-111,-4);
-    this.place(throat.x,throat.y-27);
-    this.weak=this.state==='exposed' && this.elapsed>.14 && this.stateT>.08 ? throat : null;
-    this.light.setVisible(!!this.weak);
-    if (this.weak) {
-      const pulse = Math.sin(this.t * (this.phase === 4 ? 14 : 9));
-      this.light.setPosition(throat.x,throat.y).setScale(1.13+.14*pulse);
-      this.light.alpha=(.81+.16*pulse)*this.ease(this.stateT,0,.3);
-      this.fx.fillStyle(0xffbf32,.38).fillCircle(throat.x,throat.y,12)
-        .fillStyle(0xfffba6,.9).fillCircle(throat.x,throat.y,5+2*pulse);
-
-    }
+    this.weak = this.state === 'exposed';
+    this.place(throat.x, throat.y-27);
     if (this.state==='chomp' && this.elapsed>=.035 && this.elapsed<=.2) {
       // Проверка в координатах головы учитывает отражение и наклон зубов.
       for (const hero of sc.players) {
@@ -1007,8 +1070,8 @@ GS.Max2 = class Max2 {
       zone(this.rig,-44,-24,16,14);
     }
     for (const hero of this.scene.players) {
-      if (!hero.alive || hero.bubbleState || hero.inMech) continue;
-      const b=hero.body, x=b.center.x, y=b.center.y;
+      if (!hero.alive || hero.bubbleState || (hero.inMech && !this.giant)) continue;
+      const b=(hero.inMech || hero).body, x=b.center.x, y=b.center.y;
       if (hero===this.behindBite && this.state!=='bite' &&
           (this.biteX-x)*this.facing>72) continue;
       const overlaps=(cx,cy)=>boxes.some(([l,t,r,f]) =>
@@ -1027,6 +1090,15 @@ GS.Max2 = class Max2 {
         test(r+b.halfWidth+1,y);
         test(x,t-b.halfHeight-1);
         test(x,f+b.halfHeight+1);
+      }
+      if (hero.inMech) {
+        if (Number.isFinite(best)) {
+          b.position.x+=dx;
+          b.position.y+=dy;
+          b.updateCenter();
+        }
+        hero.inMech.repel(Math.sign(dx) || this.facing);
+        continue;
       }
       const side=Math.sign(dx) || this.facing;
       if (this.state==='chomp') {
@@ -1100,7 +1172,8 @@ GS.Max2 = class Max2 {
     this.t += dt;
     // Убираем длинные реплики бездействия поверх пасти и лап.
     if (this.alive) for (const hero of sc.players) hero.idleT=0;
-    if (this.waitingForStep && this.approaching) {
+    if (this.waitingForStep && sc.players.some(hero => this.nearArtifact(hero))) {
+      this.approaching = true;
       this.waitingForStep = false;
       sc.frozenInput = true;
     }
@@ -1134,45 +1207,49 @@ GS.Max2 = class Max2 {
         break;
       case 'cast':
         if (this.stateT <= 0) {
-          this.portal = new GS.MaxPortal(sc, this.gateX, this.gateY);
-          sc.enemies.push(this.portal);
-          sc.enemySprites.add(this.portal.sprite);
-          this.setState('portal', 2);
+          this.portalTime = this.targets.length === 2 ? 3.5 : 2;
+          this.setState('portal', this.portalTime);
+          for (const [x, y] of this.targets) {
+            const gate = new GS.MaxPortal(sc, x, y);
+            this.portals.push(gate);
+            sc.enemies.push(gate);
+            sc.enemySprites.add(gate.sprite);
+            sc.fx.sparks(x, y-6, 8, 0x62fff3);
+          }
+          // Подсказываем при первом одиночном и первом двойном призыве.
+          if (this.casts <= 2) {
+            const heroes = this.fighters();
+            const speaker = heroes.find(h => h.hero === 'gennadich') || heroes[0];
+            speaker?.say(this.portals.length === 1 ? 'НАДО УНИЧТОЖИТЬ ПОРТАЛ!' : 'УНИЧТОЖИМ ОБА ПОРТАЛА!', {
+              priority: true, time: 1.8
+            });
+          }
           GS.Synth.portal();
         }
         break;
-      case 'portal':
-        if (this.portal.alive && this.stateT > 0) {
-          const a = this.portal.center, b = this.center, g = this.fx;
-          const power=this.portal.hp/this.portal.maxHp;
-          g.lineStyle(1, 0x62fff3, .35*power).beginPath().moveTo(a.x,a.y).lineTo(b.x,b.y).strokePath();
-          g.lineStyle(2, 0x62fff3, .15+.55*power).strokeEllipse(b.x,b.y,112,84);
-          for (let i=0; i<4*power; i++) {
-            const u = (this.elapsed * 1.6 + i/4) % 1;
-            g.fillStyle(0xacffff).fillRect(a.x+(b.x-a.x)*u-1,a.y+(b.y-a.y)*u-1,3,3);
-          }
-        }
-        if (!this.portal.alive || this.stateT <= 0) {
-          const broken = !this.portal.alive;
-          this.portal.close();
-          this.portal = null;
-          this.nextCall = this.turn + 1;
-          this.landed = true;
-          if (broken) {
-            GS.Synth.explosion();
-            sc.fx.burst(this.center.x,this.center.y,14,['v','w']);
-            this.setState('stun', 1.5);
-          } else {
-            const Enemy = [GS.Hopper, GS.FalseNote, GS.OliveDrone, GS.PromptFanatic][this.summons++ % 4];
-            const e = new Enemy(sc, this.gateX, this.gateY - (Enemy === GS.FalseNote ? 32 : 2));
-            e.summoned = true;
+      case 'portal': {
+        const live = this.portals.filter(gate => gate.alive);
+        for (const gate of this.portals) if (!gate.alive) gate.close();
+        this.portals = live;
+        if (live.length && this.stateT > 0) break;
+        this.nextCall = this.turn + 1;
+        this.landed = true;
+        if (!live.length) {
+          GS.Synth.explosion();
+          sc.fx.burst(this.center.x,this.center.y,14,['v','w']);
+          this.setState(this.giant ? 'giant' : 'stun', 1.5);
+        } else {
+          for (const gate of live) {
+            const e = this.makeSummon(gate.center.x, gate.floor - 2);
             sc.enemies.push(e);
             sc.enemySprites.add(e.sprite);
-            GS.Synth.portal();
-            this.setState('idle', .65);
           }
+          this.closePortals();
+          GS.Synth.portal();
+          this.setState(this.giant ? 'giant' : 'idle', .65);
         }
         break;
+      }
       case 'aim':
         if (this.stateT <= 0) {
           this.hitsBefore = sc.stats.hits;
@@ -1301,16 +1378,65 @@ GS.Max2 = class Max2 {
       return;
     }
     this.pose(p, dt);
+    if (this.state === 'cast') this.throwDiscs();
     this.resolveContact();
     const casting = this.state === 'lift' && this.elapsed >= .55 * this.duration;
-    const whip = this.state === 'cast' || (this.state === 'portal' && this.elapsed < .24);
-    if (whip) {
-      const k = this.state === 'cast' ? this.elapsed / .48 : 1 - this.elapsed / .24;
-      const joint = this.rig.getWorldTransformMatrix().transformPoint(45, -29);
-      this.tailTo(joint, this.gateX, this.gateY - 25, k, 75 * k);
-    }
-    this.tail.setVisible(!whip && !casting && this.state !== 'swing');
+    this.tail.setVisible(!casting && this.state !== 'swing');
     if (['hook', 'lift', 'swing'].includes(this.state)) this.drawTail();
+  }
+
+  makeSummon(x, y) {
+    // Полный круг без повторов, в том числе на стыке двух кругов.
+    if (!this.summonPool.length) {
+      const pool = GS.util.shuffle([GS.Hopper, GS.PromptFanatic, GS.PineappleHeretic,
+        GS.Rooster, GS.Grenadier, GS.Tokenizer]);
+      if (pool[0] === this.lastSummon) pool.push(pool.shift());
+      this.summonPool = pool;
+    }
+    const Enemy = this.summonPool.shift();
+    this.lastSummon = Enemy;
+    const enemy = Enemy === GS.Hopper ? new Enemy(this.scene, x, y, { scale: 1.5 }) : new Enemy(this.scene, x, y);
+    enemy.summoned = true;
+    enemy.awakeOnce = true;
+    enemy.spawnDelay = 1;
+    enemy.harmful = false;
+    if (enemy.rig) enemy.rig.play('idle');
+    // Видят всю арену. Настройки обычных противников на уровнях не меняем.
+    enemy.cfg = { ...enemy.cfg, aggro: Infinity };
+    enemy.chaseSpeed = Enemy === GS.Rooster ? 60 : Enemy === GS.Hopper ? 50 :
+      Enemy === GS.Tokenizer ? 54 : Enemy === GS.Grenadier ? 34 : Enemy === GS.PineappleHeretic ? 44 : 39;
+    if (Enemy === GS.Rooster) enemy.cfg.chargeSpeed *= .7;
+    if (Enemy === GS.Rooster || Enemy === GS.Grenadier) {
+      const body = enemy.sprite.body;
+      enemy.rig.baseScale = 1.5;
+      body.setSize(body.width * 1.5, body.height * 1.5);
+      body.reset(x, y - body.halfHeight);
+    }
+    return enemy;
+  }
+
+  closePortals() {
+    for (const gate of this.portals) gate.close();
+    this.portals = [];
+  }
+
+  throwDiscs() {
+    const t = this.elapsed;
+    const paw = this.legs[2].getWorldTransformMatrix().transformPoint(-17, 21);
+    if (!this.release && t >= .48) {
+      this.release = paw;
+      GS.Synth.blip(1.55);
+    }
+    const start = this.release || paw;
+    const k = GS.util.clamp((t-.48)/.64, 0, 1);
+    this.targets.forEach(([x,y], i) => {
+      const arc = 4*k*(1-k);
+      const px = GS.util.lerp(start.x, x, k);
+      const py = GS.util.lerp(start.y-i*12, y-7, k) - (86+i*50)*arc;
+      if (arc > .1) this.fx.lineStyle(2, 0x55ffe9, .65).lineBetween(px,py,
+        px-(x-start.x)*.04, py-(y-7-start.y-(86+i*50)*4*(1-2*k))*.04);
+      GS.MaxPortal.disc(this.fx, Math.round(px), Math.round(py), t*14+i);
+    });
   }
 
   pose(p, dt) {
@@ -1344,6 +1470,17 @@ GS.Max2 = class Max2 {
     // Плечи опускаются, задние лапы упираются в пол. Силуэт сохраняет объём.
     this.torso.angle = -6 * wind + (brake ? 6 : 0);
     this.torso.y = -68 + (run ? Math.sin(stride * 2) * 2 : 7 * wind + Math.sin(this.t * 5));
+    const casting = this.state === 'cast';
+    const raise = casting ? this.ease(this.elapsed, 0, .30) * (1-this.ease(this.elapsed, .34, .10)) : 0;
+    const toss = casting ? this.ease(this.elapsed,.32,.16) * (1-this.ease(this.elapsed,.51,.32)) : 0;
+    // Поднимаем переднюю часть корпуса с опорой на задние лапы.
+    if (casting) {
+      const angle = .48 * raise;
+      this.rig.rotation = -this.facing * angle;
+      this.rig.x -= this.facing * 32 * (1 - Math.cos(angle));
+      this.rig.y -= 32 * Math.sin(angle);
+      this.torso.y += 3 * toss;
+    }
     const blink = stun || this.flashT > 0 || this.t % 2.7 < .09;
     const grin = fake || this.state === 'aim' || (this.bubble && sniff > 0);
     this.head.setTexture(blink ? 'max2/blink' : grin ? 'max2/grin' : 'max2/head');
@@ -1358,6 +1495,8 @@ GS.Max2 = class Max2 {
     if (this.state==='swing' && this.goal!=null) this.head.angle-=26*this.ease(this.elapsed,this.duration-.8,.46);
     if (brake) this.head.angle+=24*lookBack;
     if (stun) this.head.y+=impact*6;
+    this.head.y -= 4 * toss;
+    this.head.angle -= 12 * (raise + toss);
     this.ear.setPosition(this.head.x + 1, this.head.y - 4);
     this.ear.angle = this.head.angle + (run ? 57 : wind * 48 + Math.pow(Math.max(0, sniff), 6) * 19);
     this.legs.forEach((leg, i) => {
@@ -1369,6 +1508,11 @@ GS.Max2 = class Max2 {
       if (this.sprite.noTiles) leg.angle = (front ? 43 : -35) + 12 * Math.sin(this.t * 12 + i);
       leg.y = (front ? -26 : -29) - (run ? Math.max(0, Math.cos(a)) * 6 : scrape * Math.max(0, Math.cos(paw)) * 5);
       leg.x = leg.restX - lean * .6;
+      if (front && casting) {
+        leg.y -= 4 * raise + 7 * toss;
+        leg.angle += i === 2 ? -65 * raise + 55 * toss : 12 * raise;
+        leg.x += 6 * raise - 15 * toss;
+      }
       if (!front) leg.angle-=kick*30;
       if (brake) {
         const step=Math.sin(Math.PI*lookBack);
@@ -1396,8 +1540,20 @@ GS.Max2 = class Max2 {
 
 // Портал принимает обычные попадания, но не даёт добычу и не считается убийством.
 GS.MaxPortal = class MaxPortal extends GS.Enemy {
+  static disc(g, x, y, angle) {
+    g.fillStyle(0x0b0921).fillCircle(x,y,9);
+    g.fillStyle(0xbfc4e5).fillCircle(x,y,7);
+    g.fillStyle(0x503483).fillCircle(x,y,6);
+    g.fillStyle(0x62fff3).fillCircle(x,y,3);
+    g.fillStyle(0xffffff).fillRect(x-1,y-1,2,2);
+    for (let i=0;i<3;i++) {
+      const a=angle+i*2*Math.PI/3;
+      g.fillStyle(0xff77db).fillRect(x+Math.round(5*Math.cos(a))-1,y+Math.round(5*Math.sin(a))-1,2,2);
+    }
+  }
   constructor(sc, x, floor) {
     super(sc, x, floor, { hp: 5 }, { w: 38, h: 50, gravity: false, view: sc.add.graphics().setDepth(24) });
+    this.floor = floor;
     this.harmful = false;
     this.update(0);
   }
@@ -1414,9 +1570,12 @@ GS.MaxPortal = class MaxPortal extends GS.Enemy {
   update(dt) {
     this.flashT -= dt;
     const boss = this.scene.boss;
-    const left = boss.state === 'portal' ? boss.stateT / 2 : 1;
+    const left = boss.state === 'portal' ? boss.stateT / boss.portalTime : 1;
     const { x, y } = this.center, g = this.view.clear();
     const color = this.flashT > 0 ? 0xffffff : left < .25 ? 0xff694a : 0x62fff3;
+    const open = boss.ease(boss.elapsed,0,.2);
+    g.setScale(.22+.78*open, .1+.9*open);
+    g.setPosition(x*(1-g.scaleX), (this.floor-7)*(1-g.scaleY));
     g.fillStyle(0x160f31).fillEllipse(x, y, 39, 50);
     g.lineStyle(4, 0x903dce).strokeEllipse(x, y, 36, 46);
     for (let i = 0; i < 32; i++) {
@@ -1430,5 +1589,6 @@ GS.MaxPortal = class MaxPortal extends GS.Enemy {
       const a=i*Math.PI*.4+boss.t*1.7;
       if (i<this.hp) g.lineStyle(2,color).beginPath().arc(x,y,15,a,a+.9).strokePath();
     }
+    GS.MaxPortal.disc(g, x, this.floor-7, boss.t*4);
   }
 };

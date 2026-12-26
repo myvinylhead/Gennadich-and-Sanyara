@@ -295,7 +295,7 @@ GS.Tokenizer = class Tokenizer extends GS.Enemy {
   hit(dmg, fromX, src) {
     const r = super.hit(dmg, fromX, src);
     churchFlash(this);
-    if (r && src && src.body && this.alive) {
+    if (r && src && src.body && this.alive && !(this.spawnDelay > 0)) {
       const back = -Math.sign(src.body.velocity.x || 1);
       [-1, 1].forEach((s) => this.scene.shots.fireEnemy('token', this.center.x, this.center.y - 2, back * this.cfg.tokenSpeed, s * 70));
       this.snipT = 0.2;

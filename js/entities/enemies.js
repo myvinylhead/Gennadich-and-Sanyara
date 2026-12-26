@@ -93,6 +93,59 @@ GS.Enemy = class Enemy {
     this.talkCool -= dt;
   }
 
+  waitForPortal(dt) {
+    if (this.spawnDelay <= 0) return false;
+    this.spawnDelay -= dt;
+    this.harmful = this.spawnDelay <= 0;
+    this.baseUpdate(dt);
+    const b = this.sprite.body;
+    if (this.rig) this.syncRig(dt);
+    else this.view.setPosition(Math.round(b.center.x), Math.round(b.bottom));
+    this.view.setAlpha(.45 + .55 * Math.min(1, 1 - this.spawnDelay));
+    return true;
+  }
+
+  // Призванные на арену враги преследуют героя между штатными атаками.
+  pursueHero() {
+    const b = this.sprite.body;
+    const target = this.scene.nearestPlayer(b.center.x, b.center.y);
+    if (!target) return;
+    const dx = target.center.x - b.center.x;
+    const dy = target.body.bottom - b.bottom;
+    // Держим направление до схода с края, даже когда герой прямо под нами.
+    const ground = b.blocked.down || b.touching.down;
+    if (ground && dy > 24 && this.scene.isOnewayAt(b.center.x, b.bottom + 1)) {
+      if (!this.exitDir) {
+        this.exitDir = Math.sign(dx) || this.facing;
+        this.exitY = b.bottom;
+      }
+    } else if (b.bottom > this.exitY + 6 || dy <= 24) this.exitDir = 0;
+    if (this.exitDir) {
+      this.facing = this.exitDir;
+      b.velocity.x = this.exitDir * this.chaseSpeed;
+      return;
+    }
+    if (this instanceof GS.Rooster && this.state !== 'idle') return;
+    if (this instanceof GS.Hopper && this.state === 'crouch') return;
+    const speed = this.chaseSpeed;
+    if (Math.abs(dx) > 2) this.facing = Math.sign(dx);
+    b.velocity.x = GS.util.clamp(dx * 7, -speed, speed);
+    // Прыгаем под площадкой, только когда герой действительно на ней стоит.
+    if (b.velocity.y >= 0) b.setMaxVelocityY(GS.TUNING.maxFall);
+    if (ground && (target.onGround || target.body.blocked.down) && dy < -32 && Math.abs(dx) < 60) {
+      const jump = Math.sqrt(2 * GS.TUNING.gravity * (18 - dy));
+      b.setMaxVelocityY(Math.max(jump, GS.TUNING.maxFall)).setVelocityY(-jump);
+      if (this instanceof GS.Hopper) {
+        this.state = 'air';
+        this.rig.play('air');
+      }
+    }
+    // У рисованных стрелков нет цикла ходьбы.
+    if (!this.rig && ground && Math.abs(b.velocity.x) > 10) {
+      this.view.y -= Math.round(3 * Math.abs(Math.sin(this.t * 12)));
+    }
+  }
+
   // Реплика в пузыре — изредка и только на экране.
   chat(pool, chance = 1) {
     if (this.talkCool > 0 || Math.random() > chance) return;
@@ -144,7 +197,7 @@ GS.Hopper = class Hopper extends GS.Enemy {
       case 'idle':
         if (ground) b.velocity.x *= 0.8;
         this.rig.play('idle');
-        if (this.stateT <= 0 && ground) {
+        if (this.stateT <= 0 && ground && !this.exitDir) {
           this.state = 'crouch'; this.stateT = 0.22;
           this.rig.play('crouch', { restart: true });
           if (!p) this.facing = Math.abs(this.center.x - this.homeX) > 40 ? (this.center.x > this.homeX ? -1 : 1) : (Math.random() < 0.5 ? -1 : 1);
@@ -464,7 +517,7 @@ GS.Rooster = class Rooster extends GS.Enemy {
         if (Math.abs(this.center.x - this.homeX) > 50 || b.blocked.left || b.blocked.right) { this.facing = this.center.x > this.homeX ? -1 : 1; }
         this.rig.play(Math.abs(b.velocity.x) > 10 ? 'run' : 'idle');
         this.rig.timeScale = 0.5;
-        if (p && Math.abs(p.center.y - this.center.y) < 40 && this.stateT <= 0) {
+        if (p && (!this.summoned || b.blocked.down) && Math.abs(p.center.y - this.center.y) < 40 && this.stateT <= 0) {
           this.facing = p.center.x < this.center.x ? -1 : 1;
           this.state = 'crow'; this.stateT = 0.8;
           this.rig.play('crow', { restart: true });

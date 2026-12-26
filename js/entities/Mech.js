@@ -19,6 +19,7 @@ GS.Mech = class Mech {
     this.bladeCd = 0;
     this.slashT = 0;
     this.hitCd = 0;
+    this.repelT = 0;
     this.wasGround = false;
     this.fallV = 0;
     this.voice = 0.6;
@@ -45,6 +46,12 @@ GS.Mech = class Mech {
     });
   }
 
+  repel(direction) {
+    if (this.repelT > 0) return;
+    this.repelT = .18;
+    this.body.setVelocity(direction * 200, -105);
+  }
+
   update(dt, inp) {
     const M = GS.TUNING.mech;
     const b = this.body;
@@ -56,10 +63,11 @@ GS.Mech = class Mech {
     this.slashT -= dt;
     this.hitCd -= dt;
     this.intro -= dt;
+    this.repelT -= dt;
 
     const dir = this.intro > 0 ? 0 : (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
     if (dir) this.facing = dir;
-    b.velocity.x = GS.util.approach(b.velocity.x, dir * M.runSpeed, (this.onGround ? 900 : 500) * dt);
+    if (this.repelT <= 0) b.velocity.x = GS.util.approach(b.velocity.x, dir * M.runSpeed, (this.onGround ? 900 : 500) * dt);
     if (inp.jump && this.onGround && this.intro <= 0) { b.velocity.y = -M.jumpVelocity; GS.Synth.jump(); this.rig.squash(0.85, 1.15); }
     if (!inp.jumpHeld && b.velocity.y < 0) b.velocity.y *= 0.9;
     if (this.onGround && !this.wasGround && this.fallV > 150) {

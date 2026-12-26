@@ -6,6 +6,9 @@ GS.PauseScene = class PauseScene extends Phaser.Scene {
 
   create() {
     GS.centerOverlay(this);
+    const host = this.game.canvas.parentElement;
+    host.classList.add('paused');
+    this.events.once('shutdown', () => host.classList.remove('paused'));
     this.menu = null;
     const W = GS.W, H = GS.H;
     const shade = this.add.rectangle(0, 0, this.scale.width, H, GS.hex('#07051a'), 0.78).setOrigin(0).setScrollFactor(0);

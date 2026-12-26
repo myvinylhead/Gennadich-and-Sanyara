@@ -22,7 +22,16 @@
     #game.cinematic { background: #000; }
     #game.cinematic > canvas, #game.menu > canvas { box-shadow: none; }
     #game > canvas.scenery { position: absolute; pointer-events: none; z-index: 0; }
-    #game.menu > canvas:not(.scenery) { z-index: 1; }
+    #game.paused::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: rgba(7, 5, 26, .78);
+      pointer-events: none;
+      z-index: 1;
+    }
+    #game.menu > canvas:not(.scenery), #game.paused > canvas:not(.scenery) { z-index: 2; }
+    #game.paused > canvas { box-shadow: none; }
     canvas {
       display: block;
       image-rendering: pixelated;

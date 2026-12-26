@@ -347,7 +347,9 @@ GS.Backgrounds = (() => {
 })();
 
 // Продолжаем фон за пределами камеры, не меняя координаты игры и указателя.
-GS.extendMenu = (scene, stars) => {
+GS.extendMenu = (scene, stars) => GS.extendScenery(scene, stars);
+
+GS.extendScenery = (scene, stars = null) => {
   const host = document.getElementById('game');
   const layer = document.createElement('canvas');
   layer.className = 'scenery';
@@ -355,15 +357,38 @@ GS.extendMenu = (scene, stars) => {
   const source = key => scene.textures.get(key).getSourceImage();
   const sky = scene.sys.settings.key === 'Title' && source('bg/sky_title');
   const coral = sky && scene.textures.exists('bg/coral_planet') && source('bg/coral_planet');
-  const pattern = ctx.createPattern(source('bg/stars1'), 'repeat');
+  const pattern = stars && ctx.createPattern(source('bg/stars1'), 'repeat');
+  const arena = !stars && scene.bg.layers.map(l => ctx.createPattern(source((l.displayTexture || l.texture).key), 'repeat'));
   const { W, H } = GS;
   const { fadeEffect: fade, flashEffect: flash } = scene.cameras.main;
-  let x, y, last, lastFade, lastFlash;
+  let x, y, last, lastFade, lastFlash, lastShade;
+  function drawArena(w, h) {
+    const floor = scene.floorY - (scene.worldH - H);
+    const tiles = source('tiles_core');
+    ctx.fillStyle = '#05050c';
+    ctx.fillRect(-x, -y, w, h);
+    ctx.drawImage(source('bg/sky_core'), -x, 0, w, H);
+    for (let i = 1; i < arena.length; i++) {
+      const l = scene.bg.layers[i];
+      ctx.save();
+      ctx.translate(-l.tilePositionX, l.y);
+      ctx.fillStyle = arena[i];
+      ctx.fillRect(l.tilePositionX-x, i === 1 ? -y : 0, w, i === 1 ? H+y : l.height);
+      ctx.restore();
+    }
+    for (let u = -Math.ceil(x/16)*16; u < W+x; u += 16) {
+      for (let v = floor; v < H+y; v += 16) {
+        ctx.drawImage(tiles, v === floor ? 16 : 0, 0, 16, 16, u, v, 16, 16);
+      }
+    }
+  }
   function paint() {
-    const shift = Math.round(stars.tilePositionX);
+    const shift = stars ? Math.round(stars.tilePositionX) : scene.bg.layers[1].y;
+    const shade = arena ? scene.boss.arenaShade || 0 : 0;
     const fadeAlpha = fade.isRunning || fade.isComplete ? fade.alpha : 0;
     const flashAlpha = flash.isRunning ? flash.alpha : 0;
-    if (shift === last && fadeAlpha === lastFade && flashAlpha === lastFlash) return;
+    if (shift === last && fadeAlpha === lastFade && flashAlpha === lastFlash && shade === lastShade) return;
+    lastShade = shade;
     last = shift;
     lastFade = fadeAlpha;
     lastFlash = flashAlpha;
@@ -371,26 +396,32 @@ GS.extendMenu = (scene, stars) => {
     ctx.save();
     ctx.imageSmoothingEnabled = false;
     ctx.translate(x, y);
-    ctx.fillStyle = sky ? '#05031a' : scene.cameras.main.backgroundColor.rgba;
-    ctx.fillRect(-x, -y, w, h);
-    if (sky) ctx.drawImage(sky, -x, 0, w, H);
-    ctx.save();
-    ctx.globalAlpha = stars.alpha;
-    ctx.translate(-shift, 0);
-    ctx.fillStyle = pattern;
-    ctx.fillRect(shift - x, -y, w, h);
-    ctx.restore();
-    if (coral) {
-      ctx.globalAlpha = 0.9;
-      for (let i = -Math.ceil(x / coral.width) * coral.width; i < W + x; i += coral.width)
-        ctx.drawImage(coral, i, H - 90);
-      ctx.globalAlpha = 1;
-    }
-    if (sky) {
-      ctx.fillStyle = '#120c2e';
-      ctx.fillRect(-x, H - 18, w, y + 18);
-      ctx.fillStyle = '#4fe03c';
-      ctx.fillRect(-x, H - 18, w, 1);
+    if (arena) {
+      drawArena(w, h);
+      ctx.fillStyle = `rgba(9,5,28,${shade})`;
+      ctx.fillRect(-x, -y, w, h);
+    } else {
+      ctx.fillStyle = sky ? '#05031a' : scene.cameras.main.backgroundColor.rgba;
+      ctx.fillRect(-x, -y, w, h);
+      if (sky) ctx.drawImage(sky, -x, 0, w, H);
+      ctx.save();
+      ctx.globalAlpha = stars.alpha;
+      ctx.translate(-shift, 0);
+      ctx.fillStyle = pattern;
+      ctx.fillRect(shift - x, -y, w, h);
+      ctx.restore();
+      if (coral) {
+        ctx.globalAlpha = 0.9;
+        for (let i = -Math.ceil(x / coral.width) * coral.width; i < W + x; i += coral.width)
+          ctx.drawImage(coral, i, H - 90);
+        ctx.globalAlpha = 1;
+      }
+      if (sky) {
+        ctx.fillStyle = '#120c2e';
+        ctx.fillRect(-x, H - 18, w, y + 18);
+        ctx.fillStyle = '#4fe03c';
+        ctx.fillRect(-x, H - 18, w, 1);
+      }
     }
     // Эффекты камеры Phaser ограничены игровым холстом. Продолжаем их до краёв окна.
     for (const [effect, alpha] of [[flash, flashAlpha], [fade, fadeAlpha]]) {
