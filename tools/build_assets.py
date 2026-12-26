@@ -159,6 +159,7 @@ PIX_STICKERS = [
 ]
 
 
+STICKER_SCALE = 1.0   # размер пиксельных стикеров относительно нарезки листа (1.0 — без пересэмплинга: пиксели не «жуются»)
 STICKER_DIR = 'art_refs/stickers'   # готовые стикеры по одному: <ключ>.png — важнее автонарезки листов
 
 
@@ -188,8 +189,10 @@ def build_pix_stickers(data, caps):
                 continue
             out = os.path.join(TMP, 'stp_' + key + '.png')
             pixel_grid.save(out, w, h, d)
-            # Ограниченная палитра без дизеринга — чистые пиксельные плашки цвета, без шума усреднения.
-            magick(out, '-dither', 'None', '-colors', '48', 'PNG32:' + out)
+            # Уменьшить до STICKER_SCALE (крупные закрывали пол-экрана), затем ограниченная палитра без дизеринга —
+            # чистые пиксельные плашки цвета, без шума усреднения.
+            resize = ['-filter', 'Box', '-resize', f'{int(STICKER_SCALE * 100)}%'] if STICKER_SCALE != 1 else []
+            magick(out, *resize, '-dither', 'None', '-colors', '48', 'PNG32:' + out)
             data['st/' + key] = b64(out)
             caps[key] = ['', '']  # надпись нарисована на самом стикере
 
@@ -576,6 +579,26 @@ DRAWN_SHEETS = {
         'pizza/tile_goo': ('260x204+1348+708', '16x'),
         'pizza/tile_spike': ('256x212+1664+700', '16x'),
     },
+    # Финальный Опоссум-Макс (art_refs/opossum_max.png): три головы (спокойная / ярость / нокаут) в одном масштабе
+    # (≈3.25 точки листа на пиксель), отдельно пасть, гуглы-глаза под глазницы, рука и кулак, сегмент руки, кристалл-ядро.
+    # Много розового (уши, руки, язык) — обычную чистку каймы не включаем, только снимаем маджента-оттенки (_dropMagenta).
+    'art_refs/opossum_max.png': {
+        '_dropMagenta': True,
+        'omax/head': ('572x440+60+145', '176x'),
+        'omax/head_rage': ('680x480+660+100', '209x'),
+        'omax/head_ko': ('600x500+1358+95', '185x'),
+        'omax/jaw': ('316x270+236+664', '97x'),
+        'omax/eye_open': ('164x164+808+714', '34x34'),
+        'omax/eye_rage': ('164x164+1046+714', '34x34'),
+        'omax/eye_x': ('164x164+1291+714', '34x34'),
+        'omax/eye_closed': ('164x164+1536+714', '34x34'),
+        'omax/paw': ('456x446+64+972', '114x'),
+        'omax/fist': ('286x332+607+1002', '72x'),
+        'omax/arm': ('180x180+1008+1100', '24x24'),
+        'omax/core0': ('200x270+1281+1060', 'x22'),
+        'omax/core1': ('200x270+1494+1060', 'x22'),
+        'omax/core2': ('200x270+1704+1060', 'x22'),
+    },
 }
 
 
@@ -596,6 +619,16 @@ def clear_from_top(w, h, d, tol=70):
                 c = px(nx, ny)
                 if sum(abs(c[i] - ref[i]) for i in range(3)) < tol:
                     seen.add((nx, ny)); stack.append((nx, ny))
+    return bytes(d)
+
+
+def drop_magenta(d):
+    # Убрать маджента-кайму, не трогая розовое: у каймы зелёный заметно ниже и красного, и синего, а синий высокий.
+    d = bytearray(d)
+    for i in range(0, len(d), 4):
+        r, g, b, a = d[i], d[i + 1], d[i + 2], d[i + 3]
+        if a and b > 120 and r > 120 and g < 0.6 * min(r, b):
+            d[i:i + 4] = b'\x00\x00\x00\x00'
     return bytes(d)
 
 
@@ -631,6 +664,8 @@ def build_drawn_assets(data):
             magick(out, '-dither', 'None', '-colors', '24', 'PNG32:' + out)
             pw, ph, d = pixel_grid.read_rgba(out)
             d = pixel_grid.despeckle(pw, ph, d)
+            if parts.get('_dropMagenta'):
+                d = drop_magenta(d)
             if key in parts.get('_clearTop', ()):
                 d = clear_from_top(pw, ph, d)
             pixel_grid.save(out, pw, ph, d)
