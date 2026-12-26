@@ -13,7 +13,8 @@ GS.ResultsScene = class ResultsScene extends Phaser.Scene {
     const W = GS.W, H = GS.H;
     const st = this.st;
     this.cameras.main.setBackgroundColor('#0b0824');
-    this.add.tileSprite(0, 0, W, H, 'bg/stars1').setOrigin(0).setAlpha(0.7);
+    this.stars = this.add.tileSprite(0, 0, W, H, 'bg/stars1').setOrigin(0).setAlpha(0.7);
+    GS.extendMenu(this, this.stars);
     this.controls = new GS.Controls(this, 1);
     GS.text(this, W / 2, 18, st.levelId === 'boss' ? 'ОПОССУМ ПОВЕРЖЕН!' : st.levelId === 'space' ? 'ПРОРВАЛИСЬ!' : st.levelId === 'cdn' ? 'ДОСТАВЛЕНО!' : st.levelId === 'suno' ? 'ТРЕК В ТОПЕ!' : st.levelId === 'pizza' ? 'ПИЦЦА-БРЕЙК!' : st.levelId === 'pizzaBoss' ? 'ПИЦЦА ПОВЕРЖЕНА!' : st.levelId === 'church' ? 'ГРЕХИ ОТПУЩЕНЫ!' : st.levelId === 'churchBoss' ? 'КОНТЕКСТ ОЧИЩЕН!' : 'УРОВЕНЬ ПРОЙДЕН!', { color: '#b4ff5a', origin: [0.5, 0], scale: 3 });
     GS.text(this, W / 2, 46, st.name, { color: '#a8acc4', origin: [0.5, 0] });

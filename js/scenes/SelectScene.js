@@ -17,11 +17,12 @@ GS.SelectScene = class SelectScene extends Phaser.Scene {
   create() {
     const W = GS.W, H = GS.H;
     this.cameras.main.setBackgroundColor('#0b0824');
-    this.add.tileSprite(0, 0, W, H, 'bg/stars1').setOrigin(0).setAlpha(0.8);
+    this.stars = this.add.tileSprite(0, 0, W, H, 'bg/stars1').setOrigin(0).setAlpha(0.8);
+    GS.extendMenu(this, this.stars);
     this.heroes = ['gennadich', 'sanyara', 'yurich'];
     this.locked = { yurich: !GS.Save.yurichUnlocked() };
     this.controls = new GS.Controls(this, this.players);
-    GS.text(this, W / 2, 16, this.players > 1 ? 'КООП: ВЫБЕРИТЕ ГЕРОЕВ' : 'ВЫБЕРИ ГЕРОЯ', { color: '#b4ff5a', origin: [0.5, 0], scale: 2 });
+    if (!this.pickStage) GS.text(this, W / 2, 16, this.players > 1 ? 'КООП: ВЫБЕРИТЕ ГЕРОЕВ' : 'ВЫБЕРИ ГЕРОЯ', { color: '#b4ff5a', origin: [0.5, 0], scale: 2 });
     this.slots = [];
     const xs = this.players > 1 ? [W * 0.28, W * 0.72] : [W / 2];
     for (let i = 0; i < this.players; i++) {
@@ -38,17 +39,38 @@ GS.SelectScene = class SelectScene extends Phaser.Scene {
     }
     this.stageIndex = 1;
     if (this.pickStage) {
-      this.stageTxt = GS.text(this, W / 2, 46, '', { color: '#ffd84a', origin: [0.5, 0] });
+      this.stageCount = Math.min(GS.STAGES().length, GS.Save.data.unlocked);
+      const cx = W / 2;
+      this.add.rectangle(cx, 30, 200, 26, 0x211549).setStrokeStyle(1, 0x9062ea);
+      this.stageLabel = GS.text(this, cx, 24, '', { color: '#b4ff5a', origin: [0.5, 0.5] });
+      this.stageTxt = GS.text(this, cx, 35, '', { color: '#ffd84a', origin: [0.5, 0.5] });
+      [-1, 1].forEach(dir => {
+        const x = cx + dir * 87;
+        const button = this.add.rectangle(x, 30, 18, 18, 0x493288)
+          .setStrokeStyle(1, 0xb599ff).setInteractive({ useHandCursor: true });
+        GS.text(this, x, 30, dir < 0 ? '←' : '→', { origin: [0.5, 0.5] });
+        button.on('pointerover', () => button.setFillStyle(0x744cce));
+        button.on('pointerout', () => button.setFillStyle(0x493288));
+        button.on('pointerdown', () => this.changeStage(dir));
+      });
       this.updateStage();
     }
-    this.hint = GS.text(this, W / 2, H - 12, this.players > 1 ? 'ОГОНЬ — ГОТОВ   ESC — НАЗАД' : '← → ВЫБОР   ПРОБЕЛ / ENTER — В БОЙ   ESC — НАЗАД', { color: '#a8acc4', origin: [0.5, 0.5] });
+    this.hint = GS.text(this, W / 2, H - 12, this.players > 1 ? 'ОГОНЬ — ГОТОВ   ESC — НАЗАД' : this.pickStage ? '↑ ↓ ЭТАП   ← → ГЕРОЙ   ПРОБЕЛ / ENTER — В БОЙ   ESC — НАЗАД' : '← → ВЫБОР   ПРОБЕЛ / ENTER — В БОЙ   ESC — НАЗАД', { color: '#a8acc4', origin: [0.5, 0.5] });
     GS.Music.play('theme');
     this.cameras.main.fadeIn(300, 7, 5, 26);
   }
 
+  changeStage(dir) {
+    if (this.leaving || this.stageCount < 2) return;
+    this.stageIndex = 1 + (this.stageIndex - 1 + dir + this.stageCount) % this.stageCount;
+    this.updateStage();
+    GS.Synth.menuMove();
+  }
+
   updateStage() {
     const names = ['ПОСАДОЧНАЯ СТРАНИЦА', 'ПОПАП-МЕГАПОЛИС', 'ГОНКА ПО CDN', 'СТУДИЯ SUNO', 'ПИЦЦА-ВСЕЛЕННАЯ', 'ПИЦЦА 4 СЫРА (БОСС)', 'ЦЕРКОВЬ СВЯТОГО ПОКОКА', 'АРХИЕПИСКОП (БОСС)', 'ОРБИТАЛЬНЫЙ СКРОЛЛ', 'ЯДРО НЕЙРОСЕТИ (БОСС)'];
-    this.stageTxt.setText(`ЭТАП ${this.stageIndex}: ${names[this.stageIndex - 1]}   ↑ ↓`);
+    this.stageLabel.setText(`ЭТАП ${this.stageIndex} / ${this.stageCount}`);
+    this.stageTxt.setText(names[this.stageIndex - 1]);
   }
 
   setHero(s, idx) {
@@ -56,7 +78,7 @@ GS.SelectScene = class SelectScene extends Phaser.Scene {
     const hero = this.heroes[s.pick];
     if (s.rig) s.rig.destroy();
     s.rig = new GS.Skeleton(this, s.x, 190, GS.heroRig(hero), hero + '/');
-    s.rig.baseScale = 3;
+    s.rig.baseScale = this.pickStage ? 2.5 : 3;
     s.rig.play(this.locked[hero] ? 'idle' : 'proud');
     s.rig.showSlot('gun', false);
     if (this.locked[hero]) s.rig.setTintAll(0x1a1430);
@@ -94,9 +116,8 @@ GS.SelectScene = class SelectScene extends Phaser.Scene {
     C.update();
     if (C.sys.back) { this.back(); return; }
     if (this.pickStage) {
-      const max = GS.Save.data.unlocked;
-      if (C.sys.up) { this.stageIndex = Math.max(1, this.stageIndex - 1); this.updateStage(); GS.Synth.menuMove(); }
-      if (C.sys.down) { this.stageIndex = Math.min(Math.min(GS.STAGES().length, max), this.stageIndex + 1); this.updateStage(); GS.Synth.menuMove(); }
+      if (C.sys.up) this.changeStage(-1);
+      else if (C.sys.down) this.changeStage(1);
     }
     this.slots.forEach((s) => {
       const inp = C.read(s.i);

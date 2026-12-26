@@ -12,7 +12,7 @@ GS.Save = (() => {
     // crisp: false — «пиксели во весь экран» (по умолчанию), true — чёткие, только целое увеличение.
     // menuTheme — музыка меню: 'v2' / 'v1' — каверы из Suno (media/music), 'old' — старый синтез.
     // finalBoss — кто ждёт в «Ядре нейросети» (для теста): 'old' / 'max' / 'mama' / 'max2'.
-    settings: { music: 0.55, sfx: 0.8, crisp: false, view2: true, menuTheme: 'v2', finalBoss: 'max' },
+    settings: { music: 0.55, sfx: 0.8, crisp: false, view2: true, menuTheme: 'v2', finalBoss: 'max2', bossDefaultV2: true },
   });
 
   let data = defaults();
@@ -21,6 +21,8 @@ GS.Save = (() => {
     if (raw) {
       const parsed = JSON.parse(raw);
       data = { ...defaults(), ...parsed, settings: { ...defaults().settings, ...(parsed.settings || {}) } };
+      // Переносим прежнее значение по умолчанию один раз. После этого оставляем выбор игрока.
+      if (!parsed.settings?.bossDefaultV2 && data.settings.finalBoss === 'max') data.settings.finalBoss = 'max2';
       // Новое умолчание экрана: старые сохранения переводим на «во весь экран» один раз (дальше — как выберет игрок).
       if (!(parsed.settings || {}).view2) { data.settings.crisp = false; data.settings.view2 = true; }
     }

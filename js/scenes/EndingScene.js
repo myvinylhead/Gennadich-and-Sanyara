@@ -10,6 +10,9 @@ GS.EndingScene = class EndingScene extends Phaser.Scene {
     GS.Save.write();
     this.controls = new GS.Controls(this, 1);
     this.cameras.main.setBackgroundColor('#000000');
+    const host = this.game.canvas.parentElement;
+    host.classList.add('cinematic');
+    this.events.once('shutdown', () => host.classList.remove('cinematic'));
     if (this.textures.exists('story/title')) { const t = this.add.image(W / 2, H / 2, 'story/title').setAlpha(0.35); t.setScale(W / t.width); }
     this.add.rectangle(0, 0, W, H, 0x07051a, 0.45).setOrigin(0);
     const T = GS.session.totals;

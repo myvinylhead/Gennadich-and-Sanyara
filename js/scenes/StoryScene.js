@@ -15,6 +15,9 @@ GS.StoryScene = class StoryScene extends Phaser.Scene {
   create() {
     const W = GS.W, H = GS.H;
     this.cameras.main.setBackgroundColor('#000000');
+    const host = this.game.canvas.parentElement;
+    host.classList.add('cinematic');
+    this.events.once('shutdown', () => host.classList.remove('cinematic'));
     this.controls = new GS.Controls(this, 1);
     this.img = this.add.image(W / 2, H / 2, '__DEFAULT').setScale(2);
     this.frame = this.add.graphics().setDepth(5);

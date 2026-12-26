@@ -139,6 +139,7 @@ GS.TitleScene = class TitleScene extends Phaser.Scene {
       for (let y = 0; y < H; y++) for (let x = 0; x < 4; x++) p.px(x, y, GS.Pix.mix('#05031a', '#2b1d5e', y / H));
     })).setOrigin(0).setDisplaySize(W, H);
     this.stars = this.add.tileSprite(0, 0, W, H, 'bg/stars1').setOrigin(0);
+    GS.extendMenu(this, this.stars);
     this.portal = this.add.image(W / 2, 112, 'obj/portal').setScale(4).setAlpha(0.55);
     this.portalGlow = this.add.image(W / 2, 112, 'glow/green').setScale(6).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.35);
     if (this.textures.exists('bg/coral_planet')) this.add.tileSprite(0, H - 90, W, 120, 'bg/coral_planet').setOrigin(0).setAlpha(0.9);

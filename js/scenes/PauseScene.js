@@ -5,9 +5,13 @@ GS.PauseScene = class PauseScene extends Phaser.Scene {
   init(data) { this.from = (data && data.from) || 'Level'; }
 
   create() {
+    GS.centerOverlay(this);
     this.menu = null;
     const W = GS.W, H = GS.H;
-    this.add.rectangle(0, 0, W, H, GS.hex('#07051a'), 0.78).setOrigin(0);
+    const shade = this.add.rectangle(0, 0, this.scale.width, H, GS.hex('#07051a'), 0.78).setOrigin(0).setScrollFactor(0);
+    const resizeShade = () => { shade.displayWidth = this.scale.width; };
+    this.scale.on('resize', resizeShade);
+    this.events.once('shutdown', () => this.scale.off('resize', resizeShade));
     GS.text(this, W / 2, 50, 'ПАУЗА', { color: '#b4ff5a', origin: [0.5, 0.5], scale: 3 });
     GS.text(this, W / 2, 76, GS.util.pick(['НУ ЭТО ПОТОМ', 'ПИЦЦА-БРЕЙК', 'КОФЕ ОСТЫВАЕТ', 'ХРЮЧЕВО ЖДЁТ']), { color: '#a8acc4', origin: [0.5, 0.5] });
     this.controls = new GS.Controls(this, 1);

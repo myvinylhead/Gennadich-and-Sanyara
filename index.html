@@ -18,6 +18,11 @@
       align-items: center;
       justify-content: center;
     }
+    #game > canvas { position: relative; flex: none; }
+    #game.cinematic { background: #000; }
+    #game.cinematic > canvas, #game.menu > canvas { box-shadow: none; }
+    #game > canvas.scenery { position: absolute; pointer-events: none; z-index: 0; }
+    #game.menu > canvas:not(.scenery) { z-index: 1; }
     canvas {
       display: block;
       image-rendering: pixelated;

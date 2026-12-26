@@ -14,6 +14,7 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
     this.hint = null;
     this.left = false;
     this.stars = this.add.tileSprite(0, 0, W, H, 'bg/stars1').setOrigin(0).setAlpha(0.5);
+    GS.extendMenu(this, this.stars);
 
     // Любая клавиша, клик или кнопка геймпада.
     this.onKey = (e) => { if (!e || !e.repeat) this.press(); };
@@ -73,7 +74,7 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
       // Пропуск заставки — сразу к ролику (не раньше чем через полсекунды, чтобы не проскочить её тем же нажатием).
       if (this.time.now - this.splashAt > 500) this.playVideo();
     } else if (this.phase === 'video') {
-      if (performance.now() - this.videoAt > 400) this.finish();
+      if (performance.now() - this.videoAt > 400) this.finish(true);
     }
   }
 
@@ -228,13 +229,15 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
     this.phase = 'video';
     this.videoAt = performance.now();
     if (GS.QUERY.novideo) { this.finish(); return; }
+    // При раннем запуске ролика заставка студии ещё видна под видео.
+    if (!this.cameras.main.fadeEffect.isComplete) this.cameras.main.fade(1, 7, 5, 26, true);
     const v = document.createElement('video');
     v.src = GS.INTRO_VIDEO;
     v.playsInline = true;
     v.preload = 'auto';
     v.volume = Math.max(0, Math.min(1, GS.Save.data.settings.music));
     v.muted = GS.Synth.muted;
-    v.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#07051a;z-index:20';
+    v.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#000;z-index:20';
     const hint = document.createElement('div');
     hint.textContent = 'ЛЮБАЯ КЛАВИША — ПРОПУСТИТЬ';
     hint.style.cssText = 'position:fixed;right:16px;bottom:12px;z-index:21;font:bold 12px/1 monospace;letter-spacing:1px;'
@@ -250,12 +253,13 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
     if (p && p.catch) p.catch(() => { v.muted = true; v.play().catch(() => this.finish()); });
   }
 
-  finish() {
+  finish(skipped = false) {
     if (this.left) return;
     this.left = true;
     GS.introSeen = true;
     const go = () => this.scene.start('Title');
-    if (this.video) {
+    // При пропуске оставляем видео непрозрачным до смены сцены. Его снимет cleanup.
+    if (this.video && !skipped) {
       const v = this.video;
       v.style.transition = 'opacity .35s';
       v.style.opacity = '0';

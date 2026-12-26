@@ -6,7 +6,27 @@
     if (!GS.Save.data.settings.crisp) return Math.max(0.5, fit);
     return fit >= 1 ? Math.floor(fit) : Math.max(0.5, fit);
   };
-  GS.applyZoom = () => { if (GS.game) GS.game.scale.setZoom(crispZoom()); };
+  // В прокручиваемом мире показываем больше карты вместо растяжения кадра.
+  GS.applyZoom = () => {
+    if (!GS.game) return;
+    const scale = GS.game.scale, zoom = crispZoom();
+    const level = GS.level;
+    const wide = level instanceof GS.LevelScene && !level.isBoss;
+    const width = wide ? Math.max(GS.W, Math.min(level.worldW, 2 * Math.ceil(innerWidth / zoom / 2))) : GS.W;
+    if (scale.width !== width) scale.resize(width, GS.H);
+    scale.setZoom(zoom);
+    if (wide) level.bg.resize(width);
+  };
+
+  GS.centerOverlay = scene => {
+    const center = () => {
+      const width = scene.scale.width;
+      scene.cameras.main.setSize(width, GS.H).setScroll((GS.W - width) / 2, 0);
+    };
+    center();
+    scene.scale.on('resize', center);
+    scene.events.once('shutdown', () => scene.scale.off('resize', center));
+  };
 
   const scenes = [
     GS.BootScene, GS.RigLabScene, GS.IntroScene, GS.TitleScene, GS.SelectScene, GS.StoryScene, GS.LevelScene,

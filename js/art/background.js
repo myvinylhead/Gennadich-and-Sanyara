@@ -315,6 +315,13 @@ GS.Backgrounds = (() => {
       layers.forEach((l, i) => l.setDepth(-100 + i));
       return {
         layers,
+        resize(width) {
+          for (const l of layers) {
+            if (l.type === 'TileSprite') l.setSize(width, l.height);
+            else if (l.isImage) l.setScale(Math.max(1, width / l.width));
+            else if (l.texture?.key.startsWith('bg/sky_')) l.displayWidth = width;
+          }
+        },
         update(cam, time) {
           for (const l of layers) {
             if (l.tick) { l.tick(cam, time); continue; }
@@ -326,7 +333,7 @@ GS.Backgrounds = (() => {
             // По вертикали слои «лежат» на дне мира и уезжают вниз, когда камера поднимается.
             const lift = (maxScroll - cam.scrollY) * l.fy;
             if (l.isImage) {
-              l.x = -Math.min(Math.round(cam.scrollX * l.factor), l.width - W);
+              l.x = -Math.min(Math.round(cam.scrollX * l.factor), l.displayWidth - cam.width);
               l.y = Math.round(lift);
               continue;
             }
@@ -338,3 +345,86 @@ GS.Backgrounds = (() => {
     },
   };
 })();
+
+// Продолжаем фон за пределами камеры, не меняя координаты игры и указателя.
+GS.extendMenu = (scene, stars) => {
+  const host = document.getElementById('game');
+  const layer = document.createElement('canvas');
+  layer.className = 'scenery';
+  const ctx = layer.getContext('2d');
+  const source = key => scene.textures.get(key).getSourceImage();
+  const sky = scene.sys.settings.key === 'Title' && source('bg/sky_title');
+  const coral = sky && scene.textures.exists('bg/coral_planet') && source('bg/coral_planet');
+  const pattern = ctx.createPattern(source('bg/stars1'), 'repeat');
+  const { W, H } = GS;
+  const { fadeEffect: fade, flashEffect: flash } = scene.cameras.main;
+  let x, y, last, lastFade, lastFlash;
+  function paint() {
+    const shift = Math.round(stars.tilePositionX);
+    const fadeAlpha = fade.isRunning || fade.isComplete ? fade.alpha : 0;
+    const flashAlpha = flash.isRunning ? flash.alpha : 0;
+    if (shift === last && fadeAlpha === lastFade && flashAlpha === lastFlash) return;
+    last = shift;
+    lastFade = fadeAlpha;
+    lastFlash = flashAlpha;
+    const w = layer.width, h = layer.height;
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.translate(x, y);
+    ctx.fillStyle = sky ? '#05031a' : scene.cameras.main.backgroundColor.rgba;
+    ctx.fillRect(-x, -y, w, h);
+    if (sky) ctx.drawImage(sky, -x, 0, w, H);
+    ctx.save();
+    ctx.globalAlpha = stars.alpha;
+    ctx.translate(-shift, 0);
+    ctx.fillStyle = pattern;
+    ctx.fillRect(shift - x, -y, w, h);
+    ctx.restore();
+    if (coral) {
+      ctx.globalAlpha = 0.9;
+      for (let i = -Math.ceil(x / coral.width) * coral.width; i < W + x; i += coral.width)
+        ctx.drawImage(coral, i, H - 90);
+      ctx.globalAlpha = 1;
+    }
+    if (sky) {
+      ctx.fillStyle = '#120c2e';
+      ctx.fillRect(-x, H - 18, w, y + 18);
+      ctx.fillStyle = '#4fe03c';
+      ctx.fillRect(-x, H - 18, w, 1);
+    }
+    // Эффекты камеры Phaser ограничены игровым холстом. Продолжаем их до краёв окна.
+    for (const [effect, alpha] of [[flash, flashAlpha], [fade, fadeAlpha]]) {
+      if (!alpha) continue;
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = `rgb(${effect.red}, ${effect.green}, ${effect.blue})`;
+      ctx.fillRect(-x, -y, w, h);
+    }
+    ctx.restore();
+  }
+  function resize() {
+    const rect = scene.game.canvas.getBoundingClientRect();
+    const sx = rect.width / W, sy = rect.height / H;
+    if (!sx || !sy) return;
+    x = Math.max(0, Math.ceil((host.clientWidth / sx - W) / 2));
+    y = Math.max(0, Math.ceil((host.clientHeight / sy - H) / 2));
+    layer.width = W + 2 * x;
+    layer.height = H + 2 * y;
+    layer.style.width = layer.width * sx + 'px';
+    layer.style.height = layer.height * sy + 'px';
+    last = null;
+    paint();
+  }
+  host.classList.add('menu');
+  host.append(layer);
+  const observer = new ResizeObserver(resize);
+  observer.observe(host);
+  observer.observe(scene.game.canvas);
+  resize();
+  scene.events.on('postupdate', paint);
+  scene.events.once('shutdown', () => {
+    observer.disconnect();
+    scene.events.off('postupdate', paint);
+    layer.remove();
+    host.classList.remove('menu');
+  });
+};

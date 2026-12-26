@@ -147,6 +147,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     this.setupColliders();
 
     // Камера.
+    GS.applyZoom();
     const cam = this.cameras.main;
     cam.setBounds(0, 0, this.worldW, this.worldH);
     cam.setRoundPixels(true);
@@ -177,6 +178,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     if (this.rhythm) this.rhythm.release();
     this.scene.stop('Hud');
     GS.level = null;
+    GS.applyZoom();
   }
 
   decorate() {

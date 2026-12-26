@@ -5,6 +5,7 @@ GS.HudScene = class HudScene extends Phaser.Scene {
   init(data) { this.level = data.level; this.bossOn = false; }
 
   create() {
+    GS.centerOverlay(this);
     const L = this.level;
     this.stickers = new GS.Stickers(this);
     this.g = this.add.graphics();
