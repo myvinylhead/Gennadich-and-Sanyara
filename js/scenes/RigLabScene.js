@@ -1,11 +1,14 @@
 // Стенд ригов (Entity Playground): все герои и клипы, увеличение, прицел мышью.
-// Открывается как index.html?lab. ←/→ — клип, ↑/↓ — масштаб, 1/2/3 — эмоции, ПРОБЕЛ — пауза, A — прицел.
+// Открывается как index.html?lab (или из меню). Два режима, TAB — переключить:
+//   АТАКИ — варианты атак рядом, выбор варианта для игры (RigLabMoves.js);
+//   КЛИПЫ — ←/→ клип, ↑/↓ масштаб, 1–6 эмоции, ПРОБЕЛ пауза, A прицел.
 GS.RigLabScene = class RigLabScene extends Phaser.Scene {
   constructor() { super('RigLab'); }
 
   create() {
     this.cameras.main.setBackgroundColor('#1d1445');
     const g = this.add.graphics();
+    this.bgG = g;
     g.fillStyle(0x2b1d5e, 1);
     for (let x = 0; x < GS.W; x += 16) for (let y = 0; y < GS.H; y += 16) if (((x + y) / 16) % 2 === 0) g.fillRect(x, y, 16, 16);
     g.fillStyle(0x4fe03c, 0.5).fillRect(0, 250, GS.W, 1);
@@ -30,9 +33,21 @@ GS.RigLabScene = class RigLabScene extends Phaser.Scene {
     this.label = GS.text(this, 8, 8, '', { color: '#b4ff5a' }).setScrollFactor(0);
     this.help = GS.text(this, 8, 340, '←→ КЛИП  ↑↓ ЗУМ  1-6 ЭМОЦИИ  A ПРИЦЕЛ  F РАЗВОРОТ  ПРОБЕЛ ПАУЗА', { color: '#ffffff' }).setScrollFactor(0);
     this.paused = false;
-    this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,DOWN,SPACE,A,F,ONE,TWO,THREE,FOUR,FIVE,SIX,ZERO');
+    this.keys = this.input.keyboard.addKeys('LEFT,RIGHT,UP,DOWN,SPACE,A,F,ONE,TWO,THREE,FOUR,FIVE,SIX,ZERO,TAB,ESC');
     this.updateLabel();
     this.cameras.main.setZoom(this.zoom).centerOn(200, 225);
+    this.moves = new GS.RigLabMoves(this);
+    this.slow = false;
+    this.input.on('pointerdown', (p) => { if (this.mode === 'moves') this.moves.click(p.x); });
+    this.setMode(GS.QUERY.lab === 'clips' ? 'clips' : 'moves');
+  }
+
+  setMode(mode) {
+    this.mode = mode;
+    const clips = mode === 'clips';
+    [this.bgG, this.label, this.help, ...this.heroes, ...this.extra].forEach((o) => o.setVisible(clips));
+    if (clips) { this.moves.clear(); this.cameras.main.setZoom(this.zoom); }
+    else { this.moves.build(); this.cameras.main.setZoom(1).setScroll(0, 0); }
   }
 
   updateLabel() {
@@ -44,6 +59,14 @@ GS.RigLabScene = class RigLabScene extends Phaser.Scene {
     const dt = Math.min(delta / 1000, 1 / 30);
     const J = Phaser.Input.Keyboard.JustDown;
     const k = this.keys;
+    if (J(k.ESC)) { this.scene.start('Title'); return; }
+    if (J(k.TAB)) { this.setMode(this.mode === 'moves' ? 'clips' : 'moves'); return; }
+    if (this.mode === 'moves') {
+      if (J(k.SPACE)) this.slow = !this.slow;
+      this.moves.input(k, J);
+      this.moves.update(this.slow ? dt * 0.2 : dt);
+      return;
+    }
     if (J(k.RIGHT)) { this.clipIndex = (this.clipIndex + 1) % this.clipNames.length; }
     if (J(k.LEFT)) { this.clipIndex = (this.clipIndex + this.clipNames.length - 1) % this.clipNames.length; }
     if (J(k.UP)) this.zoom = Math.min(6, this.zoom + 1);

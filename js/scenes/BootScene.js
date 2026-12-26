@@ -57,6 +57,8 @@ GS.BootScene = class BootScene extends Phaser.Scene {
       GS.startStage(this, stage, { players: q.coop ? 2 : 1, heroes: [q.hero || 'gennadich', q.hero2 || 'sanyara'] });
       return;
     }
+    // Обычный запуск: заставка студии и ролик, потом меню. ?nointro=1 (или ?music=…) — сразу меню.
+    if (!q.nointro && !q.music && this.scene.get('Intro')) { this.scene.start('Intro'); return; }
     this.scene.start(this.scene.get('Title') ? 'Title' : 'RigLab');
   }
 };

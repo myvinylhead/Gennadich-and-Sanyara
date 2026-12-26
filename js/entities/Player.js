@@ -15,7 +15,25 @@ GS.Player = class Player {
 
     this.rig = new GS.Skeleton(scene, x, y, GS.heroRig(hero), hero + '/').setDepth(30 - index);
     this.rig.onIK = () => this.applyArms();
-    this.rig.on('ev', (e) => { if (e === 'step' && this.onGround) { GS.Synth.step(); scene.fx.puff(this.sprite.body.center.x - this.facing * 4, this.sprite.body.bottom, 1); } });
+    this.rig.on('ev', (e) => {
+      if (e === 'step' && this.onGround) { GS.Synth.step(); scene.fx.puff(this.sprite.body.center.x - this.facing * 4, this.sprite.body.bottom, 1); }
+      // Кадр удара катаной — попадание считается ровно тогда, когда клинок проходит вперёд.
+      if (e === 'hit' && this.slashing && this.alive && scene.katanaHit) {
+        const mv = this.slashMove || {};
+        if (mv.arc) {
+          const s = this.rig.boneWorld('armF');
+          GS.slashArc(scene, s.x + this.facing * 16, s.y + 1, this.facing, mv.arc, Math.abs(this.rig.scaleY));
+          GS.Synth.slash();
+        }
+        scene.katanaHit(this, mv);
+      }
+      // Катана вошла в ножны — щелчок и искра у устья.
+      if (e === 'sheathe' && this.alive) {
+        GS.Synth.sheathe();
+        const s = this.rig.boneWorld('saya');
+        scene.fx.sparks(s.x, s.y, 3, 0xffe14a);
+      }
+    });
     this.shieldImg = scene.add.image(x, y, 'obj/shield').setDepth(31).setVisible(false).setBlendMode(Phaser.BlendModes.ADD);
 
     this.maxHp = T.maxHp;
@@ -35,7 +53,11 @@ GS.Player = class Player {
     this.aimT = 0;
     this.aimAngle = 0;
     this.recoil = 0;
-    this.charge = 0;
+    this.kick = 0;        // подброс ствола после выстрела, радианы
+    this.bodyKickT = 0;   // отдача корпуса
+    this.bodyKick = 0;
+    this.ghostT = 0;
+    this.hue = 0; // «Палитра» Саняры: какой цвет следующего луча
     this.specialCd = 0;
     this.dashT = 0;
     this.airDash = true;
@@ -62,7 +84,16 @@ GS.Player = class Player {
   }
 
   get body() { return this.sprite.body; }
-  get canBeHit() { return this.alive && !this.bubbleState && this.invuln <= 0 && this.dashT <= 0 && !this.inMech; }
+  get slashing() { return !!this.posing && this.posing.startsWith('slash'); }
+  // Шлейф удара: в окне ghostWin варианта (секунды от начала клипа), иначе — всё, кроме последних 0.1 с.
+  slashGhosting() {
+    const mv = this.slashMove || {};
+    const dur = this.rig.clips[this.posing].dur;
+    const el = dur - this.poseT;
+    return mv.ghostWin ? el >= mv.ghostWin[0] && el <= mv.ghostWin[1] : this.poseT > 0.1;
+  }
+
+  get canBeHit() { return !(this.scene.boss && this.scene.boss.transforming) && this.alive && !this.bubbleState && this.invuln <= 0 && this.dashT <= 0 && !this.inMech; }
   get center() { return this.body.center; }
 
   headPoint() {
@@ -90,6 +121,7 @@ GS.Player = class Player {
     this.aimT -= dt;
     this.specialCd -= dt;
     this.landT -= dt;
+    this.flipT = (this.flipT || 0) - dt;
     this.dropT -= dt;
     this.poseT -= dt;
     this.coffeeT -= dt;
@@ -101,6 +133,16 @@ GS.Player = class Player {
       if (this.relicT <= 0) { this.relic = null; this.scene.fx.pop(this.center.x, this.center.y - 30, 'СКИЛЛ ЗАКОНЧИЛСЯ', { color: '#a8acc4' }); }
     }
     this.recoil = Math.max(0, this.recoil - dt * 20);
+    this.kick *= Math.exp(-dt * 22);
+    this.bodyKickT -= dt;
+    // Шлейф остаточных изображений на рывке и рывке-резе.
+    const gridding = this.posing && this.posing.startsWith('grid') && this.poseT > 0.06;
+    // Двойной прыжок Юрича — короткий красный шлейф только на толчке.
+    const flipping = this.flipT > 0.18 && !this.onGround;
+    const ghost = flipping ? 0xff3a3a : this.dashT > 0 ? this.dashMove && this.dashMove.ghosts
+      : this.slashing && this.slashGhosting() ? this.slashMove && this.slashMove.ghosts
+        : gridding ? this.gridMove && this.gridMove.ghosts : 0;
+    if (ghost) { this.ghostT -= dt; if (this.ghostT <= 0) { this.ghostT = flipping ? 0.05 : 0.035; GS.ghostRig(this.rig, ghost, flipping ? 120 : 170, flipping ? 0.3 : 0.55); } } else this.ghostT = 0;
     if (this.chainT <= 0) this.chainCoins = 0;
 
     const stunned = this.hurtT > 0;
@@ -116,7 +158,7 @@ GS.Player = class Player {
       if (this.dashT <= 0) { b.setAllowGravity(true); b.velocity.x = this.dashDir * T.runSpeed; this.invuln = Math.max(this.invuln, 0.08); }
     } else if (!stunned) {
       const boosted = this.boostT > 0;
-      const speed = T.runSpeed * (coffee ? GS.TUNING.coffee.speedMul : 1) * (boosted ? GS.TUNING.race.boostMul : 1) * (this.posing === 'slash' ? 0.4 : 1);
+      const speed = T.runSpeed * (coffee ? GS.TUNING.coffee.speedMul : 1) * (boosted ? GS.TUNING.race.boostMul : 1) * (this.slashing ? 0.4 : 1);
       // На ускорителе бежим вправо и без кнопки; назад можно, но против потока.
       const target = (boosted && dir >= 0 ? 1 : dir) * speed;
       if (boosted && Math.random() < 0.6) this.scene.fx.sparks(b.center.x - 8, b.center.y + GS.util.rand(-10, 10), 1, 0x8cf2ff);
@@ -150,7 +192,10 @@ GS.Player = class Player {
         this.rig.squash(0.8, 1.22);
         this.scene.fx.puff(b.center.x, b.bottom, 6);
         GS.Synth.jump();
-        this.rig.play('jump', { restart: true });
+        // У кого есть свой клип второго прыжка (сальто Юрича) — играем его до конца, со шлейфом.
+        const flip = this.rig.clips.jump2;
+        this.flipT = flip ? flip.dur : 0;
+        this.rig.play(flip ? 'jump2' : 'jump', { restart: true });
       }
     }
     if (this.jumping && !inp.jumpHeld && b.velocity.y < 0) { b.velocity.y *= T.jumpCut; this.jumping = false; }
@@ -160,10 +205,14 @@ GS.Player = class Player {
     b.setGravityY(b.velocity.y > 0 && this.dashT <= 0 ? GS.TUNING.gravity * (GS.TUNING.fallGravityMul - 1) : 0);
 
     if (this.onGround && !this.wasGround) {
-      const hard = this.fallSpeed > 260;
+      const drop = b.bottom - (this.apexY ?? b.bottom);
+      const hard = drop > 150 && !!this.rig.clips.land_hard; // выше двойного прыжка Юрича (~130)
       this.rig.squash(hard ? 1.35 : 1.2, hard ? 0.7 : 0.82);
-      this.scene.fx.puff(b.center.x, b.bottom, hard ? 6 : 3);
-      this.landT = 0.14;
+      this.scene.fx.puff(b.center.x, b.bottom, hard ? 8 : 3);
+      if (hard) this.scene.fx.shake(90, 1.5);
+      this.landClip = hard ? 'land_hard' : 'land';
+      this.landT = hard ? this.rig.clips.land_hard.dur : 0.14;
+      this.flipT = 0;
       GS.Synth.land();
       this.airDash = true;
       this.gridAir = true;
@@ -171,6 +220,8 @@ GS.Player = class Player {
     }
     this.fallSpeed = b.velocity.y;
     this.wasGround = this.onGround;
+    // Высшая точка полёта — чтобы отличить жёсткое приземление (падение заметно выше прыжка) от обычного.
+    this.apexY = this.onGround ? b.bottom : Math.min(this.apexY ?? b.bottom, b.bottom);
 
     // Безопасная точка для возврата после падения в пропасть.
     this.safeT -= dt;
@@ -189,7 +240,7 @@ GS.Player = class Player {
     const horiz = inp.left || inp.right;
     const ax = ay === 0 || horiz ? 1 : 0;
     const aim = Math.atan2(ay, ax);
-    const canShoot = !stunned && this.dashT <= 0 && this.posing !== 'slash' && !this.scene.frozenInput;
+    const canShoot = !stunned && this.dashT <= 0 && !this.slashing && !this.scene.frozenInput;
     if (canShoot && (inp.shootHeld || inp.shoot)) {
       this.aimT = 0.3;
       this.aimAngle = aim;
@@ -197,19 +248,7 @@ GS.Player = class Player {
       this.aimAngle = aim;
     }
     this.wantFire = false;
-    if (canShoot) {
-      if (this.cfg.shot.kind === 'pixel') {
-        // Саняра: огонь очередью, а пока кнопка зажата — копится заряд; отпустила — пиксель-бомба.
-        if (inp.shootHeld && this.cooldown <= 0) this.wantFire = 'normal';
-        if (inp.shootHeld) {
-          this.charge += dt;
-          if (this.charge > 0.15) GS.Synth.charge(Math.min(1, this.charge / this.cfg.shot.chargeTime));
-        } else {
-          if (this.charge >= this.cfg.shot.chargeTime) this.wantFire = 'charged';
-          this.charge = 0;
-        }
-      } else if (inp.shootHeld && this.cooldown <= 0) this.wantFire = 'normal';
-    } else this.charge = 0;
+    if (canShoot && inp.shootHeld && this.cooldown <= 0) this.wantFire = true;
 
     // ——— Выбор клипа ———
     this.chooseClip(dt, inp, dir, stunned);
@@ -219,18 +258,7 @@ GS.Player = class Player {
 
     this.syncRig(dt);
 
-    // Заряд Саняры: бластер мигает, у дула собираются пиксели.
-    const gun = this.rig.slots.gun.img;
-    if (this.charge > 0.2) {
-      const full = this.charge >= this.cfg.shot.chargeTime;
-      gun.setTint(Math.floor(this.charge * (full ? 18 : 8)) % 2 ? 0xffffff : 0xd08cff);
-      if (Math.random() < (full ? 0.7 : 0.3)) {
-        const m = this.muzzle();
-        this.scene.fx.burst(m.x + GS.util.rand(-6, 6), m.y + GS.util.rand(-6, 6), 1, full ? ['w', 'v'] : ['v']);
-      }
-    } else gun.clearTint();
-
-    if (this.wantFire) this.fire(this.wantFire === 'charged');
+    if (this.wantFire) this.fire();
 
     // Падение в пропасть.
     if (b.top > this.scene.worldH + 20) this.fellInPit();
@@ -244,29 +272,46 @@ GS.Player = class Player {
     this.idleT = busy || moving || !this.onGround ? 0 : this.idleT + dt;
     let clip;
     this.armed = true;
-    if (this.dashT > 0) { clip = 'dash'; this.armed = false; }
-    else if (this.posing && this.poseT > 0) { clip = this.posing; this.armed = this.posing !== 'slash'; }
+    this.lowGun = 0;
+    // Уровень пройден — держим победную позу (раньше её сразу перебивала стойка), бластер прячет сам клип.
+    if (this.scene.state === 'won' && this.onGround && r.clips.win) {
+      this.armed = false;
+      r.play('win');
+      r.timeScale = 1;
+      r.eyesOverride = null; r.mouthOverride = null;
+      r.ik.armF = null; r.ik.armB = null; r.worldRot.gun = null;
+      return;
+    }
+    if (this.dashT > 0) { clip = (this.dashMove && this.dashMove.clip) || 'dash'; this.armed = false; }
+    else if (this.posing && this.poseT > 0) { clip = this.posing; this.armed = !this.slashing; }
     else if (stunned) { clip = 'hurt'; this.armed = false; }
-    else if (!this.onGround) clip = b.velocity.y < 0 ? 'jump' : 'fall';
-    else if (this.landT > 0) clip = 'land';
+    else if (!this.onGround) {
+      if (this.flipT > 0) { clip = 'jump2'; this.armed = false; this.lowGun = 0.8; } else clip = b.velocity.y < 0 ? 'jump' : 'fall';
+    } else if (this.landT > 0) {
+      clip = this.landClip || 'land';
+      // Жёсткое приземление — бластер опущен, руки в позе (если герой не стреляет).
+      if (clip === 'land_hard' && this.aimT <= 0) { this.armed = false; this.lowGun = 1.0; }
+      // Жёсткое приземление не держит героя, если он уже бежит дальше.
+      if (moving && this.landT > 0.1) this.landT = 0.1;
+    }
     else if (moving) clip = 'run';
     else if (this.idleT > GS.TUNING.player.idleFidget && this.aimT <= 0) {
       clip = 'fidget';
-      this.armed = this.hero === 'sanyara';
-      if (!this.fidgetSaid) { this.fidgetSaid = true; this.say('fidget', { weak: true }); if (Math.random() < 0.5) this.scene.stickers && this.scene.stickers.show('idle'); }
+      this.armed = false; // у всех свой реквизит: ноутбук, кофе, катана
+      if (!this.fidgetSaid) { this.fidgetSaid = true; this.say('fidget', { weak: true }); if (Math.random() < 0.25) this.scene.stickers && this.scene.stickers.show('idle'); }
     } else clip = 'idle';
     if (clip !== 'fidget') this.fidgetSaid = false;
     if (this.posing && this.poseT <= 0) {
-      if (this.posing === 'slash') { r.showSlot('gun', true); r.setSlot('blade', null); }
+      if (this.slashing) r.showSlot('gun', true);
       this.posing = null;
     }
     r.play(clip);
     r.timeScale = clip === 'run' ? Math.max(0.6, Math.abs(b.velocity.x) / GS.TUNING.player.runSpeed) : 1;
-    r.showSlot('gun', this.armed || this.posing === 'grid');
+    r.showSlot('gun', this.armed || !!this.lowGun || (!!this.posing && this.posing.startsWith('grid')));
 
     // Мимика: решимость при стрельбе, кофе — дёрганые зрачки.
     const shooting = this.aimT > 0;
-    r.eyesOverride = stunned || clip === 'fidget' || clip === 'dash' ? null : shooting ? 'angry' : null;
+    r.eyesOverride = stunned || clip === 'fidget' || this.dashT > 0 ? null : shooting ? 'angry' : null;
     r.mouthOverride = stunned || clip === 'fidget' ? null : shooting && this.cooldown > this.cfg.shot.interval * 0.5 ? 'grit' : null;
     if (this.coffeeT > 0 && !shooting) r.eyesOverride = 'wide';
     // Голова и взгляд следуют за прицелом.
@@ -289,10 +334,13 @@ GS.Player = class Player {
   // Руки: IK к рукояти бластера (вызывается из рига после расчёта позы).
   applyArms() {
     const r = this.rig;
-    if (!this.armed || !this.alive || this.dashT > 0) { r.ik.armF = null; r.ik.armB = null; r.worldRot.gun = null; return; }
+    // lowGun — бластер не в прицеле, а опущен в руке стволом вниз-вперёд (жёсткое приземление, двойной прыжок Юрича).
+    if (!this.armed || !this.alive || this.dashT > 0) { r.ik.armF = null; r.ik.armB = null; r.worldRot.gun = this.lowGun && this.alive ? this.lowGun - Math.PI / 2 : null; r.addPos.torsoX = 0; r.addPos.hipsY = 0; return; }
     const sh = r.bones.armF;
     const aiming = this.aimT > 0;
-    const a = aiming ? this.aimAngle : 0.5;
+    // Подброс ствола после выстрела (минус — вверх), отдача корпуса.
+    const a = aiming ? this.aimAngle - this.kick : 0.5;
+    r.addPos.torsoX = this.bodyKickT > 0 ? -this.bodyKick : 0;
     const R = r.def.reach || 7;
     const reach = aiming ? R - this.recoil : R - 1;
     // Горизонтальная стрельба — «от бедра»: так пули попадают и в мелкое хрючево.
@@ -313,8 +361,8 @@ GS.Player = class Player {
     this.rig.facing = this.facing;
     this.rig.setVisible(!hidden);
     this.rig.tick(dt);
-    this.shieldImg.setVisible(this.shield && !hidden && this.alive).setPosition(this.rig.x, this.rig.y - 22);
-    if (this.shield) this.shieldImg.setAlpha(0.7 + Math.sin(this.scene.time.now / 120) * 0.2);
+    this.shieldImg.setVisible(this.shield && !hidden && this.alive).setPosition(Math.round(this.rig.x), Math.round(this.rig.y - 26));
+    if (this.shield) this.shieldImg.setAlpha(0.85 + Math.sin(this.scene.time.now / 120) * 0.15);
   }
 
   muzzle() {
@@ -323,7 +371,7 @@ GS.Player = class Player {
     return p;
   }
 
-  fire(charged = false) {
+  fire() {
     const S = this.cfg.shot;
     const coffee = this.coffeeT > 0 ? GS.TUNING.coffee.fireMul : 1;
     this.cooldown = S.interval * coffee;
@@ -331,15 +379,26 @@ GS.Player = class Player {
     const a = this.aimAngle;
     const dx = Math.cos(a) * this.facing, dy = Math.sin(a);
     const m = this.muzzle();
-    const kind = charged ? 'pixelBig' : S.kind;
-    const shot = this.scene.shots.firePlayer(this, kind, m.x, m.y, dx, dy);
+    const kind = S.kind;
+    let color = GS.hex(this.cfg.color);
+    if (kind === 'hue') {
+      // «Палитра»: два ствола — лучи по очереди чуть выше и ниже, цвета по кругу.
+      const off = this.hue % 2 ? 2 : -2;
+      m.x += -dy * off * this.facing; m.y += dx * off * this.facing;
+      color = GS.HUE_SHOTS[this.hue % 3].color;
+    }
+    const shot = this.scene.shots.firePlayer(this, kind, m.x, m.y, dx, dy, { hue: this.hue % 3 });
     // CAVEMAN: вдвое сильнее и крупнее.
     if (shot && this.relic === 'caveman') { shot.damage *= 2; shot.setScale(2); }
-    this.recoil = charged ? 4 : 1.5;
-    this.scene.fx.muzzle(m.x, m.y, GS.hex(this.cfg.color));
+    const mv = GS.move('shot');
+    this.recoil = mv.push;
+    this.kick = mv.kick * GS.DEG;
+    this.bodyKick = mv.body;
+    this.bodyKickT = this.bodyKick ? 0.05 : 0;
+    this.scene.fx.muzzle(m.x, m.y, color);
     if (kind === 'code') GS.Synth.shootCode();
     else if (kind === 'pixel') GS.Synth.shootPixel();
-    else if (kind === 'pixelBig') { GS.Synth.chargeShot(); this.scene.fx.shake(80, 1); this.rig.squash(1.1, 0.92); this.body.velocity.x -= dx * 60; }
+    else if (kind === 'hue') { GS.Synth.shootHue(this.hue); this.hue++; }
     else GS.Synth.shootRed();
     this.scene.stats.shots++;
   }
@@ -356,6 +415,7 @@ GS.Player = class Player {
       if (!this.onGround && !this.airDash) return;
       if (!this.onGround) this.airDash = false;
       this.dashT = sp.time;
+      this.dashMove = GS.move('dash');
       this.dashDir = this.facing;
       this.specialCd = sp.cooldown;
       b.setAllowGravity(false);
@@ -373,19 +433,23 @@ GS.Player = class Player {
       this.scene.spawnGrid(this, b.center.x, b.bottom + 1);
       if (this.onGround) { b.velocity.y = -GS.TUNING.player.jumpVelocity; this.jumping = true; this.coyote = 0; }
       else { this.gridAir = false; b.velocity.y = -sp.bounce; this.jumping = false; }
-      this.posing = 'grid'; this.poseT = 0.3;
-      this.rig.play('grid', { restart: true });
+      const gm = GS.move('grid');
+      this.gridMove = gm;
+      this.posing = gm.clip; this.poseT = 0.3;
+      this.rig.play(gm.clip, { restart: true });
       GS.Synth.grid();
       if (Math.random() < 0.35) this.say('special', { weak: true });
     } else if (sp.kind === 'katana') {
+      // Вариант удара — со стенда ригов: замах, кадр удара (ev 'hit' в клипе), выпад, стоп-кадр.
+      const km = GS.move('katana');
+      this.slashMove = km;
       this.specialCd = sp.cooldown;
-      this.posing = 'slash'; this.poseT = 0.28;
-      this.rig.play('slash', { restart: true });
+      this.posing = km.clip; this.poseT = this.rig.clips[km.clip].dur;
+      this.rig.play(km.clip, { restart: true });
       this.rig.showSlot('gun', false);
-      this.rig.setSlot('blade', '/hero/katana');
-      b.velocity.x = this.facing * sp.lunge;
-      GS.Synth.slash();
-      this.scene.time.delayedCall(60, () => this.scene.katanaHit(this));
+      const lunge = () => { if (this.alive && this.slashing) this.body.velocity.x = this.facing * sp.lunge * km.lunge; };
+      if (km.lungeAt) this.scene.time.delayedCall(km.lungeAt * 1000, lunge); else lunge();
+      if (!km.arc) GS.Synth.slash(); // у удара из ножен свист — в кадре выхвата
       if (Math.random() < 0.3) this.say('special', { weak: true });
     }
   }
@@ -408,7 +472,7 @@ GS.Player = class Player {
     this.scene.fx.ring(this.center.x, this.center.y, { color: 0xffd84a, to: 2.2, ms: 400 });
     this.say(R.say, { priority: true });
     if (this.scene.hud) this.scene.hud.banner(R.title, '#ffd84a', R.sub);
-    if (this.scene.stickers) this.scene.stickers.show('relic');
+    if (this.scene.stickers && !this.scene.flags.relicSticker) { this.scene.flags.relicSticker = true; this.scene.stickers.show('relic'); }
   }
 
   hurt(amount = 1, fromX = null) {
@@ -435,7 +499,6 @@ GS.Player = class Player {
     this.scene.fx.shake(160, 3);
     this.scene.fx.hitstop(60);
     this.scene.fx.burst(this.center.x, this.center.y, 8, ['w', 'r']);
-    this.charge = 0;
     if (this.hp <= 0) { this.die(); return true; }
     this.invuln = T.invulnTime;
     this.hurtT = T.hurtStun;
@@ -446,7 +509,7 @@ GS.Player = class Player {
     this.body.setAllowGravity(true);
     this.rig.play('hurt', { restart: true });
     if (Math.random() < 0.5) this.say('hurt', { weak: true });
-    if (Math.random() < 0.3 && this.scene.stickers) this.scene.stickers.show('hurt');
+    if (Math.random() < 0.15 && this.scene.stickers) this.scene.stickers.show('hurt');
     return true;
   }
 
@@ -487,6 +550,7 @@ GS.Player = class Player {
     GS.Synth.hurt();
     this.scene.fx.flash(120, 0x000000, 0.5);
     if (this.hp <= 0) { this.die(true); return; }
+    if (this.scene.boss instanceof GS.Max2 && this.scene.boss.arena) this.lastSafe = this.scene.boss.arena.safeReturn(this.lastSafe.x);
     this.body.reset(this.lastSafe.x, this.lastSafe.y - GS.TUNING.player.bodyH / 2 - 2);
     this.invuln = 1.2;
     this.rig.play('respawn', { restart: true });
@@ -504,7 +568,7 @@ GS.Player = class Player {
     this.scene.stats.deaths++;
     GS.Synth.die();
     this.rig.alpha = 1;
-    this.rig.ik = {}; this.rig.worldRot = {}; this.rig.addRot = {};
+    this.rig.ik = {}; this.rig.worldRot = {}; this.rig.addRot = {}; GS.unspinRig(this.rig);
     this.rig.eyesOverride = null; this.rig.mouthOverride = null;
     this.rig.showSlot('gun', true);
     this.rig.play('die', { restart: true });
@@ -525,7 +589,8 @@ GS.Player = class Player {
     this.deadT += dt;
     const b = this.body;
     if (this.bubbleState) { this.updateBubble(dt); return; }
-    if (!this.fellDeath) this.rig.angle += 540 * dt * -this.facing * this.rig.scaleX;
+    // Кувырки назад рывками по 90° (пиксели не размазываются), как в аркадах.
+    if (!this.fellDeath) GS.spinRig(this.rig, -90 * Math.floor(this.deadT / 0.09));
     this.syncRig(dt, this.fellDeath);
     if (this.deadT > 1.1 && !this.waitingRespawn) {
       this.waitingRespawn = true;
@@ -540,6 +605,7 @@ GS.Player = class Player {
     this.body.setAllowGravity(false);
     this.body.setVelocity(0, 0);
     this.rig.angle = 0;
+    GS.unspinRig(this.rig);
     this.rig.play('fall');
     this.bubbleImg = this.scene.add.image(x, y, 'obj/bubble').setDepth(32);
     this.waitingRespawn = false;
@@ -573,6 +639,9 @@ GS.Player = class Player {
   }
 
   respawn(x, y, hp = this.maxHp) {
+    if (this.scene.boss instanceof GS.Max2 && this.scene.boss.arena) {
+      ({x,y} = this.scene.boss.arena.safeReturn(x));
+    }
     if (this.bubbleImg) {
       this.scene.fx.burst(this.bubbleImg.x, this.bubbleImg.y, 14, ['g', 'w']);
       this.scene.fx.ring(this.bubbleImg.x, this.bubbleImg.y, { color: 0xb4ff5a, to: 2 });
@@ -591,6 +660,7 @@ GS.Player = class Player {
     b.setAllowGravity(true);
     b.reset(x, y - GS.TUNING.player.bodyH / 2);
     this.rig.angle = 0;
+    GS.unspinRig(this.rig);
     this.rig.setVisible(true);
     this.rig.play('respawn', { restart: true });
     this.lastSafe = { x, y };

@@ -33,6 +33,8 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
   init(data) {
     this.stage = data.stage || 1;
     this.def = GS.STAGES()[this.stage - 1].def;
+    // Варианты этапа (финальный босс на выбор в настройках) — поверх общего описания.
+    if (this.def.variants) this.def = { ...this.def, ...(this.def.variants[GS.QUERY.variant === 'max2' ? 'max2' : GS.Save.data.settings.finalBoss] || {}) };
     // Экземпляр сцены переиспользуется — сбросить всё, что осталось от прошлого уровня.
     this.exit = null;
     this.crate = null;
@@ -48,6 +50,8 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     this.laserCount = 0;
     this.hasArtifact = false;
     this.respawning = false;
+    // После смерти на боссе бой начинается заново — сюда переносится статистика попытки.
+    this.carry = data.carry || null;
   }
 
   create() {
@@ -61,6 +65,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     this.levelDir = 1;
     this.flags = {};
     this.stats = { time: 0, kills: 0, coins: 0, coinsTotal: 0, deaths: 0, shots: 0, hits: 0, score: 0, cat: false, pizzas: 0, coffees: 0 };
+    if (this.carry) ['time', 'kills', 'deaths', 'shots', 'hits', 'score', 'pizzas', 'coffees'].forEach((k) => { this.stats[k] = this.carry[k] || 0; });
     this.team = 0;
     this.combo = 0;
     this.comboT = 0;
@@ -175,6 +180,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
   }
 
   decorate() {
+    if (this.def.noDecor) return;
     const th = this.def.theme;
     const sets = {
       planet: ['decor/coral', 'decor/crystal', 'decor/vcrystal', 'decor/mushroom', 'decor/grass', 'decor/grass', 'decor/tower'],
@@ -273,6 +279,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     };
     ph.add.collider(this.playerGroup, this.layer, null, oneWayProcess);
     ph.add.collider(this.enemySprites, this.layer, null, (spr, tile) => {
+      if (spr.noTiles) return false;
       if (!tile || !isOneway(tile)) return true;
       return spr.body.velocity.y >= 0 && spr.body.bottom - spr.body.deltaY() <= tile.pixelY + 1;
     });
@@ -304,6 +311,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
       if (!s.active || !es.enemy || !es.enemy.alive) return;
       if (s.hits.has(es.enemy)) return;
       if (es.enemy instanceof GS.Popup && !es.enemy.appeared) return;
+      if (es.boss && es.boss.canHitShot && !es.boss.canHitShot(s)) return;
       s.hits.add(es.enemy);
       es.enemy.hit(s.damage, s.x, s);
       this.fx.sparks(s.x, s.y, 3, GS.hex(s.owner ? s.owner.cfg.color : '#ffffff'));
@@ -493,8 +501,8 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     this.gridSprites.add(g.sprite);
   }
 
-  katanaHit(player) {
-    const sp = player.cfg.special;
+  katanaHit(player, mv = {}) {
+    const sp = { ...player.cfg.special, range: player.cfg.special.range * (mv.range || 1) };
     const cx = player.center.x + player.facing * sp.range * 0.6, cy = player.center.y - 2;
     this.fx.ring(cx, cy, { color: 0xffffff, to: 1.3, ms: 160 });
     let hit = false;
@@ -504,7 +512,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     });
     if (this.boss && this.boss.alive && Math.abs(this.boss.center.x - cx) < sp.range + 30 && Math.abs(this.boss.center.y - cy) < 40) { this.boss.hit(sp.damage, player.center.x, null); hit = true; }
     this.shots.enemy.children.each((s) => { if (s.active && Math.abs(s.x - cx) < sp.range && Math.abs(s.y - cy) < 28) { this.shots.kill(s); hit = true; } });
-    if (hit) { this.fx.hitstop(50); this.fx.shake(80, 2); }
+    if (hit) { this.fx.hitstop(mv.stop || 50); this.fx.shake(80 + (mv.stop || 50) / 2, mv.shake || 2); }
   }
 
   enterMech(player, x, y) {
@@ -522,6 +530,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
   }
 
   performSuper(player) {
+    if (this.boss instanceof GS.Max2 && this.boss.changingSide) return;
     if (this.team < GS.TUNING.team.max || !player.alive) return;
     this.team = 0;
     const c = player.inMech ? player.inMech.center : player.center;
@@ -555,6 +564,11 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     this.respawning = true;
     const cam = this.cameras.main;
     cam.fadeOut(350, 7, 5, 26);
+    if (this.isBoss) {
+      // Босс заново целиком: полные жизни, первая фаза, арена как в начале.
+      cam.once('camerafadeoutcomplete', () => this.scene.restart({ stage: this.stage, carry: this.stats }));
+      return;
+    }
     cam.once('camerafadeoutcomplete', () => {
       this.players.forEach((p, i) => {
         if (p.bubbleImg) { p.bubbleImg.destroy(); p.bubbleImg = null; }
@@ -570,7 +584,6 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
       cam.centerOn(this.checkpoint.x, this.checkpoint.y - 40);
       cam.fadeIn(350, 7, 5, 26);
       this.respawning = false;
-      if (this.boss && this.boss.alive) this.boss.setState('idle', 1.5);
     });
   }
 
@@ -589,7 +602,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
       this.players.forEach((p, i) => {
         this.time.delayedCall(900 + i * 150, () => {
           GS.Synth.portal();
-          this.tweens.add({ targets: p.rig, x: this.exit.img.x, y: this.exit.img.y + 10, angle: 720, duration: 700, ease: 'Quad.in', onUpdate: () => { p.rig.squashX = p.rig.squashY = Math.max(0.05, p.rig.squashX * 0.95); } });
+          this.tweens.add({ targets: p.rig, x: this.exit.img.x, y: this.exit.img.y + 10, duration: 700, ease: 'Quad.in', onUpdate: () => { p.rig.squashX = p.rig.squashY = Math.max(0.05, p.rig.squashX * 0.95); } });
         });
       });
     }
@@ -605,23 +618,26 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     this.floorY = this.worldH - 32;
     const s = this.bossSpawn || { x: this.worldW - 120, y: this.floorY };
     const def = this.def;
-    const Boss = { pizza: GS.PizzaBoss, archbishop: GS.ArchbishopBoss }[def.boss];
+    const Boss = { pizza: GS.PizzaBoss, archbishop: GS.ArchbishopBoss, opossum: GS.OpossumMax, mama: GS.MamaOpossum, max2: GS.Max2 }[def.boss];
     this.boss = Boss ? new Boss(this, s.x, s.cy) : new GS.Opossum(this, s.x, s.y);
     this.enemySprites.add(this.boss.sprite);
-    this.boss.sprite.enemy = { alive: true, harmful: true, get contact() { return GS.level && GS.level.boss ? GS.level.boss.contact : 1; }, hit: (d, fx, src) => this.boss.hit(d, fx, src), get center() { return GS.level.boss.center; } };
+    this.boss.sprite.enemy = { alive: true, get harmful() { return def.boss !== 'max2' || this.contact > 0; }, get contact() { return GS.level && GS.level.boss ? GS.level.boss.contact : 1; }, hit: (d, fx, src) => this.boss.hit(d, fx, src), get center() { return GS.level.boss.center; } };
     Object.defineProperty(this.boss.sprite.enemy, 'alive', { get: () => !!(this.boss && this.boss.alive && this.boss.state !== 'sleep') });
     this.frozenInput = true;
-    GS.Music.stop(0);
-    this.time.delayedCall(800, () => {
-      if (this.hud) this.hud.banner(def.bossName || 'ОПОССУМ-МАКС', '#ff5a4a', def.bossSub || 'ОШИБКА ГЕНЕРАЦИИ');
+    const retry = !!this.carry;
+    if (!retry) GS.Music.stop(0);
+    this.time.delayedCall(retry ? 300 : 800, () => {
+      if (this.hud) this.hud.banner(def.bossName || 'МЕГА-ОПОССУМ', '#ff5a4a', def.bossSub || 'ОШИБКА ГЕНЕРАЦИИ');
       this.boss.start();
     });
-    this.time.delayedCall(3300, () => {
+    this.time.delayedCall(retry ? 1500 : 3300, () => {
       this.frozenInput = false;
       GS.Music.play(def.bossMusic || 'boss');
-      if (this.hud) this.hud.showBoss(true, def.bossName || 'ОПОССУМ-МАКС');
+      if (this.hud) this.hud.showBoss(true, def.bossName || 'МЕГА-ОПОССУМ');
       this.boss.setState('idle', 0.5);
-      this.players[0].say('boss', { priority: true });
+      this.players[0].say('boss', def.boss === 'max2'
+        ? { priority: true, bg: 0x153847, color: '#baffec', time: 1.6 }
+        : { priority: true });
     });
   }
 
@@ -636,12 +652,13 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
   }
 
   onBossPhase(n) {
-    const sub = (this.def.bossPhases || {})[n] || (n === 2 ? 'ГЛИТЧИ И ПОПАПЫ' : 'ОПОССУМ-МАКС: МАКСИМУМ');
-    if (this.hud) this.hud.banner(n === 2 ? 'ФАЗА 2' : 'ФАЗА 3', '#ff5a4a', sub);
+    if (this.boss instanceof GS.Max2) return;
+    const sub = (this.def.bossPhases || {})[n] || (n === 2 ? 'ГЛИТЧИ И ПОПАПЫ' : 'МЕГА-ОПОССУМ: МАКСИМУМ');
+    if (this.hud) this.hud.banner('ФАЗА ' + n, '#ff5a4a', sub);
     if (n === 2 && !this.flags.bossMech && this.def.bossMech) {
       this.flags.bossMech = true;
       this.time.delayedCall(2000, () => {
-        const crate = new GS.MechCrate(this, GS.W / 2, 60);
+        const crate = new GS.MechCrate(this, this.def.bossMechX || GS.W / 2, 60);
         crate.sprite.body.setAllowGravity(true);
         this.physics.add.collider(crate.sprite, this.layer);
         this.objects.push(crate);
@@ -694,6 +711,11 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     this.players.forEach((p, i) => {
       let inp = this.frozenInput ? GS.Controls.prototype.blank() : C.read(i);
       if (GS.bot && !this.frozenInput) inp = GS.bot(i, inp, this, p);
+      if (this.boss && this.boss.waitingForStep) {
+        // Пока куб лежит на полу, разрешаем подход и прыжок, но не расходуем способности.
+        inp = { ...GS.Controls.prototype.blank(), left: inp.left, right: inp.right, jump: inp.jump, jumpHeld: inp.jumpHeld, down: inp.down };
+        this.boss.checkStep(p, inp);
+      }
       p.update(dt, inp);
       if (inp.super && this.team >= GS.TUNING.team.max) this.performSuper(p);
       if (p.alive && !p.inMech && !p.bubbleState) this.checkHazards(p);

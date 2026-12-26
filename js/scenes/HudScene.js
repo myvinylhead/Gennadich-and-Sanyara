@@ -24,8 +24,9 @@ GS.HudScene = class HudScene extends Phaser.Scene {
     this.comboTxt.setAlpha(0);
 
     this.bossOn = false;
-    this.bossName = GS.text(this, GS.W / 2, GS.H - 26, 'ОПОССУМ-МАКС', { color: '#ff5a4a', origin: [0.5, 1] }).setVisible(false);
+    this.bossName = GS.text(this, GS.W / 2, GS.H - 26, 'МЕГА-ОПОССУМ', { color: '#ff5a4a', origin: [0.5, 1] }).setVisible(false);
 
+    this.bossTrail = 1;
     this.bannerT = 0;
     this.bannerTitle = GS.text(this, GS.W / 2, 70, '', { color: '#ffffff', origin: [0.5, 0.5], scale: 2 }).setAlpha(0);
     this.bannerSub = GS.text(this, GS.W / 2, 88, '', { color: '#e2e4f0', origin: [0.5, 0.5] }).setAlpha(0);
@@ -61,7 +62,7 @@ GS.HudScene = class HudScene extends Phaser.Scene {
     this.comboTxt.setTint(GS.hex(n >= 10 ? '#ff4ad0' : n >= 6 ? '#b4ff5a' : '#ffd84a'));
   }
 
-  showBoss(on, name = 'ОПОССУМ-МАКС') { this.bossOn = on; this.bossName.setText(name).setVisible(on); }
+  showBoss(on, name = 'МЕГА-ОПОССУМ') { this.bossOn = on; this.bossName.setText(name).setVisible(on); }
 
   update(time, delta) {
     const dt = delta / 1000;
@@ -133,13 +134,24 @@ GS.HudScene = class HudScene extends Phaser.Scene {
     // Босс.
     if (this.bossOn && L.boss) {
       const b = L.boss;
-      const bw = 300, bx = Math.round(GS.W / 2 - bw / 2), by = GS.H - 22;
-      g.fillStyle(ink, 0.9).fillRect(bx - 2, by - 2, bw + 4, 10);
-      g.fillStyle(GS.hex('#3a1a2a'), 1).fillRect(bx, by, bw, 6);
-      const hw = Math.round(bw * Math.max(0, b.hp) / b.maxHp);
-      g.fillStyle(GS.hex(b.phase === 3 ? '#ff4a4a' : b.phase === 2 ? '#ff8a2a' : '#ffd84a'), 1).fillRect(bx, by, hw, 6);
-      g.fillStyle(0xffffff, 0.5).fillRect(bx, by, hw, 1);
-      [0.33, 0.66].forEach((f) => g.fillStyle(ink, 1).fillRect(bx + Math.round(bw * f), by, 1, 6));
+      const max = b instanceof GS.Max2;
+      const bw = 300, bx = Math.round(GS.W / 2 - bw / 2), by = GS.H - (max ? 14 : 22);
+      const hp = Math.max(0,b.hp)/b.maxHp;
+      const hw = Math.round(bw*hp);
+      const color = max ? [0,0xffd84a,0xff9446,0xff525a,0xff469b][b.phase] :
+        b.phase===3 ? 0xff4a4a : b.phase===2 ? 0xff8a2a : 0xffd84a;
+      g.fillStyle(ink,.94).fillRect(bx-2,by-2,bw+4,10);
+      g.fillStyle(0x3a1a2a).fillRect(bx,by,bw,6);
+      if (max) {
+        const label = b.phase===4 ? 'ЯРОСТЬ' : b.giant ? 'ГИГАНТ' : 'МЕГА-ОПОССУМ';
+        this.bossName.setText(label+'   '+b.phase+'/4').setTint(b.weak ? 0xffe682 : color).setY(by-4);
+        this.bossTrail=Math.max(hp,this.bossTrail-dt*.24);
+        g.fillStyle(0xffe3ce).fillRect(bx,by,Math.round(bw*this.bossTrail),6);
+      }
+      g.fillStyle(color).fillRect(bx,by,hw,6);
+      g.fillStyle(0xffffff,.5).fillRect(bx,by,hw,1);
+      const marks=max ? [.25,.5,.75] : [.33,.66];
+      for(const f of marks) g.fillStyle(ink).fillRect(bx+Math.round(bw*f),by,1,6);
     }
 
     this.stickers.update(dt);

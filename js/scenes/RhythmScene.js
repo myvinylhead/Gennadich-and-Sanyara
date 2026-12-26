@@ -5,7 +5,10 @@ GS.RhythmScene = class RhythmScene extends Phaser.Scene {
   constructor() { super('Rhythm'); }
 
   init(stats) {
-    this.levelStats = stats || {};
+    // parts — выбранные инструменты (при переигровке дуэли не спрашиваем заново).
+    const { parts, ...rest } = stats || {};
+    this.levelStats = rest;
+    this.partsPreset = parts || null;
   }
 
   create() {
@@ -35,15 +38,17 @@ GS.RhythmScene = class RhythmScene extends Phaser.Scene {
     this.makeArt();
     this.bg = GS.Backgrounds.create(this, 'suno', H);
     this.buildStage();
-    this.buildChart();
+    this.notes = [];
+    this.partTxt = [];
+    this.menu = null;
+    this.layoutHighways([]);
 
     const heroes = S.heroes.slice(0, S.players);
     this.players = heroes.map((hero, i) => ({
       index: i, hero, cfg: GS.TUNING.heroes[hero], hp: 6, maxHp: 6, alive: true, coffeeT: 0, specialCd: 0, shield: false, inMech: null,
       die: () => this.fail('ПЕРЕЗАПУСК ДУЭЛИ'),
     }));
-    const notesHp = this.notes.reduce((a, n) => a + (n.claim ? 4 : 2), 0);
-    this.boss = { hp: Math.round(notesHp * D.winFrac), maxHp: Math.round(notesHp * D.winFrac), alive: true, phase: 1 };
+    this.boss = { hp: 1, maxHp: 1, alive: true, phase: 1 };
 
     this.bindKeys();
     this.scene.launch('Hud', { level: this });
@@ -60,8 +65,54 @@ GS.RhythmScene = class RhythmScene extends Phaser.Scene {
     this.events.on('resume', this.resumeMusic, this);
     // Вкладку свернули — картинка встала, а звук бы шёл дальше и все ноты ушли бы в промах. Ставим паузу.
     this.game.events.on('hidden', this.onHidden, this);
-    GS.Music.play('suno', { restart: true });
     this.cameras.main.fadeIn(400, 7, 5, 26);
+    // Инструменты: из ?part=bass|rhythm|lead, из прошлой попытки — или выбор перед дуэлью.
+    const q = GS.QUERY.part;
+    const preset = this.partsPreset || (typeof q === 'string' && RhythmScene.PARTS[q] ? (S.players > 1 ? ['lead', q === 'lead' ? 'bass' : q] : [q]) : null);
+    if (preset) this.begin(preset);
+    else this.pickParts();
+  }
+
+  // ——— Выбор инструмента ———
+  // Соло: соло-гитара / бас / ритм-гитара. Кооп: у P1 соло-гитара, P2 выбирает бас или ритм.
+  pickParts() {
+    this.state = 'pick';
+    GS.Music.play('title');
+    const coop = GS.session.players > 1;
+    const P = RhythmScene.PARTS;
+    const opts = coop ? ['bass', 'rhythm'] : ['lead', 'bass', 'rhythm'];
+    this.pickTitle = GS.text(this, GS.W / 2, 70, coop ? 'P2 — НА ЧЁМ ИГРАЕШЬ?' : 'НА ЧЁМ ИГРАЕШЬ?', { color: '#ffd84a', origin: [0.5, 0.5], scale: 2, depth: 30 });
+    this.pickSub = GS.text(this, GS.W / 2, 92, coop ? 'P1 — СОЛО-ГИТАРА (МЕЛОДИЯ)' : 'У КАЖДОГО ИНСТРУМЕНТА СВОИ НОТЫ', { color: '#a8acc4', origin: [0.5, 0.5], depth: 30 });
+    this.pickBox = this.add.graphics().setDepth(29);
+    this.pickBox.fillStyle(0x0a0618, 0.9).fillRect(GS.W / 2 - 150, 56, 300, 64 + opts.length * 24);
+    this.pickBox.lineStyle(1, 0x4fe03c, 1).strokeRect(GS.W / 2 - 150, 56, 300, 64 + opts.length * 24);
+    const items = opts.map((k) => ({ label: P[k].name + ' — ' + P[k].hint, action: () => this.begin(coop ? ['lead', k] : [k]) }));
+    this.menu = new GS.Menu(this, GS.W / 2, 118, items, { gap: 22, controls: this.controls });
+    this.menu.texts.forEach((t) => t.setDepth(31));
+  }
+
+  begin(parts) {
+    if (this.menu) { this.menu.destroy(); this.menu = null; }
+    [this.pickTitle, this.pickSub, this.pickBox].forEach((o) => o && o.destroy());
+    this.pickTitle = this.pickSub = this.pickBox = null;
+    this.parts = parts;
+    this.buildChart(parts);
+    const D = this.cfg;
+    const notesHp = this.notes.reduce((a, n) => a + (n.claim ? 4 : 2), 0);
+    this.boss.hp = this.boss.maxHp = Math.round(notesHp * D.winFrac);
+    this.state = 'play';
+    GS.Music.play('suno', { restart: true });
+  }
+
+  // Грифы: соло — один на 4 дорожки по центру; кооп — два по 2 дорожки (P1 слева, P2 справа).
+  layoutHighways(parts) {
+    const coop = GS.session.players > 1;
+    this.hwys = coop
+      ? [{ x0: 226, lanes: [0, 1], part: parts[0] }, { x0: 350, lanes: [2, 3], part: parts[1] }]
+      : [{ x0: 256, lanes: [0, 1, 2, 3], part: parts[0] }];
+    this.partTxt.forEach((t) => t.destroy());
+    this.partTxt = parts.length ? this.hwys.map((h, i) => GS.text(this, h.x0 + h.lanes.length * 16, 318,
+      (coop ? `P${i + 1} ` : '') + RhythmScene.PARTS[h.part].name, { color: coop ? (i ? '#8cf2ff' : '#b4ff5a') : '#ffd84a', origin: [0.5, 0.5], depth: 21 })) : [];
   }
 
   get hud() { return this.scene.get('Hud'); }
@@ -144,33 +195,48 @@ GS.RhythmScene = class RhythmScene extends Phaser.Scene {
   playersHeroes() { return GS.session.heroes.slice(0, GS.session.players); }
 
   // ——— Ноты ———
-  // Мелодия → 4 дорожки по высоте ноты внутри такта; каждые 4 такта бот вбрасывает «CLAIM».
-  buildChart() {
+  // Партия → дорожки грифа по высоте ноты внутри такта; каждые 4 такта бот вбрасывает «CLAIM».
+  partNotes(part, lanes, laneOff) {
     const D = this.cfg;
-    const base = GS.Music.chart('suno');
+    const P = RhythmScene.PARTS[part];
+    const base = GS.Music.chart('suno', part);
     const loop = 16 * 16;
     const notes = [];
     for (let off = 0; off < D.chartTo; off += loop) {
       base.forEach((n) => {
         const step = off + n.step;
         if (step < D.chartFrom || step >= D.chartTo) return;
-        notes.push({ step, len: n.len, midi: n.midi });
+        if (P.keep && !P.keep(step)) return;
+        notes.push({ step, len: P.len ? P.len(step) : n.len, midi: n.midi });
       });
     }
     const byBar = {};
     notes.forEach((n) => { (byBar[Math.floor(n.step / 16)] = byBar[Math.floor(n.step / 16)] || []).push(n); });
     Object.entries(byBar).forEach(([bar, list]) => {
       const lo = Math.min(...list.map((n) => n.midi)), hi = Math.max(...list.map((n) => n.midi));
-      list.forEach((n, i) => { n.lane = hi === lo ? 1 + (i % 2) : Math.round((n.midi - lo) / (hi - lo) * 3); });
+      // Одинаковые ноты подряд (бас, ритм) — чередуем дорожки, чтобы не жать одну кнопку весь такт.
+      list.forEach((n, i) => {
+        n.lane = hi === lo ? (lanes > 2 ? 1 + (i % 2) : i % 2) : Math.round((n.midi - lo) / (hi - lo) * (lanes - 1));
+        if (i && n.midi === list[i - 1].midi && lanes > 1 && list[i - 1].lane === n.lane) n.lane = (n.lane + 1 + (i % 2)) % lanes;
+        n.lane += laneOff;
+      });
       if (Number(bar) % 4 === 3) { const n = list[list.length - 1]; n.claim = true; }
     });
-    // Прореживание: не чаще одной ноты в minGap шагов — остаются главные ноты мелодии.
+    // Прореживание: не чаще одной ноты в minGap шагов — остаются главные ноты.
     const kept = [];
     notes.forEach((n) => { if (!kept.length || n.step - kept[kept.length - 1].step >= (D.minGap || 1)) kept.push(n); });
     kept.forEach((n) => { n.hold = n.len >= 3; n.hit = false; n.missed = false; n.holding = false; });
-    this.notes = kept;
-    notes.length = 0; notes.push(...kept);
-    this.lastStep = notes.length ? notes[notes.length - 1].step + notes[notes.length - 1].len : D.chartTo;
+    return kept;
+  }
+
+  buildChart(parts) {
+    this.layoutHighways(parts);
+    const all = [];
+    this.hwys.forEach((h) => all.push(...this.partNotes(h.part, h.lanes.length, h.lanes[0])));
+    all.sort((a, b) => a.step - b.step || a.lane - b.lane);
+    this.notes = all;
+    const last = all.reduce((m, n) => Math.max(m, n.step + n.len), 0);
+    this.lastStep = all.length ? last : this.cfg.chartTo;
   }
 
   // ——— Ввод ———
@@ -299,7 +365,10 @@ GS.RhythmScene = class RhythmScene extends Phaser.Scene {
     }
   }
 
-  laneX(lane) { return 256 + lane * 32 + 16; }
+  laneX(lane) {
+    const h = this.hwys.find((w) => w.lanes.includes(lane)) || this.hwys[0];
+    return h.x0 + h.lanes.indexOf(lane) * 32 + 16;
+  }
 
   // ——— Финал ———
   fail(why) {
@@ -311,7 +380,7 @@ GS.RhythmScene = class RhythmScene extends Phaser.Scene {
     this.band.forEach((r) => r.play('hurt', { restart: true }));
     this.time.delayedCall(2600, () => {
       this.cameras.main.fadeOut(300, 7, 5, 26);
-      this.cameras.main.once('camerafadeoutcomplete', () => this.scene.restart({ ...this.levelStats, deaths: (this.levelStats.deaths || 0) + 1 }));
+      this.cameras.main.once('camerafadeoutcomplete', () => this.scene.restart({ ...this.levelStats, parts: this.parts, deaths: (this.levelStats.deaths || 0) + 1 }));
     });
   }
 
@@ -346,6 +415,7 @@ GS.RhythmScene = class RhythmScene extends Phaser.Scene {
   onHidden() { if (this.state === 'play' && this.scene.isActive()) this.openPause(); }
 
   resumeMusic() {
+    if (this.state === 'pick') { GS.Music.play('title'); return; }
     if (this.state !== 'play') return;
     GS.Music.play('suno', { restart: true, fromStep: Math.max(0, Math.floor(this.pausedStep || 0)) });
   }
@@ -358,6 +428,7 @@ GS.RhythmScene = class RhythmScene extends Phaser.Scene {
     if (C.sys.pause && this.state === 'play') { this.openPause(); return; }
     if (C.sys.mute) GS.Synth.setMuted(!GS.Synth.muted);
     this.fx.update(dt);
+    if (this.state === 'pick' && this.menu) this.menu.update(dt);
     this.pollPads();
     if (this.state === 'play') this.stats.time += dt;
     this.starT -= dt;
@@ -444,19 +515,25 @@ GS.RhythmScene = class RhythmScene extends Phaser.Scene {
   drawHighway(step, time) {
     const g = this.hwy;
     const D = this.cfg, px = D.pxPerStep;
-    const x0 = 256, w = 128, top = 44, hitY = 296;
+    const top = 44, hitY = 296;
     g.clear();
-    g.fillStyle(0x0a0618, 0.88).fillRect(x0 - 4, top, w + 8, hitY - top + 22);
-    g.fillStyle(this.starT > 0 ? 0xd070ff : 0x4fe03c, 1).fillRect(x0 - 4, top, 2, hitY - top + 22).fillRect(x0 + w + 2, top, 2, hitY - top + 22);
-    for (let l = 1; l < 4; l++) g.fillStyle(0x2a1a4a, 1).fillRect(x0 + l * 32, top, 1, hitY - top + 22);
-    // Линии долей и тактов едут вниз вместе с нотами.
-    const first = Math.ceil(step - 2);
-    for (let s = first; s < step + (hitY - top) / px; s++) {
-      if (s % 4) continue;
-      const y = Math.round(hitY - (s - step) * px);
-      if (y < top || y > hitY + 10) continue;
-      g.fillStyle(s % 16 ? 0x2a1a4a : 0x5a3a8a, 1).fillRect(x0, y, w, 1);
-    }
+    this.hwys.forEach((h, hi) => {
+      const x0 = h.x0, w = h.lanes.length * 32;
+      const edge = this.starT > 0 ? 0xd070ff : this.hwys.length > 1 && hi ? 0x8cf2ff : 0x4fe03c;
+      g.fillStyle(0x0a0618, 0.88).fillRect(x0 - 4, top, w + 8, hitY - top + 22);
+      g.fillStyle(edge, 1).fillRect(x0 - 4, top, 2, hitY - top + 22).fillRect(x0 + w + 2, top, 2, hitY - top + 22);
+      for (let l = 1; l < h.lanes.length; l++) g.fillStyle(0x2a1a4a, 1).fillRect(x0 + l * 32, top, 1, hitY - top + 22);
+      // Линии долей и тактов едут вниз вместе с нотами.
+      const first = Math.ceil(step - 2);
+      for (let s = first; s < step + (hitY - top) / px; s++) {
+        if (s % 4) continue;
+        const y = Math.round(hitY - (s - step) * px);
+        if (y < top || y > hitY + 10) continue;
+        g.fillStyle(s % 16 ? 0x2a1a4a : 0x5a3a8a, 1).fillRect(x0, y, w, 1);
+      }
+    });
+    const last = this.hwys[this.hwys.length - 1];
+    const x0 = last.x0, w = last.lanes.length * 32;
     const LANE = [0x4fe03c, 0xd070ff, 0x8cf2ff, 0xffd84a];
     // Ноты.
     for (const n of this.notes) {
@@ -496,4 +573,11 @@ GS.RhythmScene = class RhythmScene extends Phaser.Scene {
     const mult = Math.min(4, 1 + Math.floor(this.combo / 10)) * (this.starT > 0 ? 2 : 1);
     this.comboTxt.setText(mult > 1 ? `×${mult}` : '');
   }
+};
+
+// Инструменты дуэли: партия в треке suno, какие шаги оставить (keep) и длина ноты (len — тянущиеся аккорды ритма).
+GS.RhythmScene.PARTS = {
+  lead: { name: 'СОЛО-ГИТАРА', hint: 'МЕЛОДИЯ' },
+  bass: { name: 'БАС', hint: 'ГРУВ НА ДОЛИ', keep: (st) => st % 4 === 0 || st % 16 === 14 },
+  rhythm: { name: 'РИТМ-ГИТАРА', hint: 'АККОРДЫ', keep: (st) => st % 4 === 0, len: (st) => (st % 8 === 0 ? 3 : 1) },
 };

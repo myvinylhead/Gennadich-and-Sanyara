@@ -62,15 +62,34 @@ GS.Menu = class Menu {
 GS.settingsItems = (onBack) => {
   const S = GS.Save.data.settings;
   const pct = (v) => `${Math.round(v * 100)}%`;
+  const BOSSES = [['old', 'СТАРЫЙ'], ['max', 'МЕГА'], ['mama', 'МАМА'], ['max2', 'ГИГАНТ']];
+  const bossLabel = () => `ФИНАЛЬНЫЙ БОСС: ${(BOSSES.find((b) => b[0] === S.finalBoss) || BOSSES[1])[1]}`;
+  const themeLabel = () => { const v = GS.Music.variants('theme').find((x) => x.id === GS.Music.variant('theme')); return `ТЕМА МЕНЮ: ${v ? v.name : '—'}`; };
   const items = [
     { label: `МУЗЫКА: ${pct(S.music)}`, change: (d, m) => { S.music = GS.util.clamp(Math.round((S.music + d * 0.1) * 10) / 10, 0, 1); GS.Synth.applyVolumes(); GS.Save.write(); m.label(0, `МУЗЫКА: ${pct(S.music)}`); } },
     { label: `ЗВУК: ${pct(S.sfx)}`, change: (d, m) => { S.sfx = GS.util.clamp(Math.round((S.sfx + d * 0.1) * 10) / 10, 0, 1); GS.Synth.applyVolumes(); GS.Save.write(); m.label(1, `ЗВУК: ${pct(S.sfx)}`); GS.Synth.coin(); } },
     { label: `ПИКСЕЛИ: ${S.crisp ? 'ЧЁТКИЕ' : 'ВО ВЕСЬ ЭКРАН'}`, action: (m) => { S.crisp = !S.crisp; GS.Save.write(); GS.applyZoom(); m.label(2, `ПИКСЕЛИ: ${S.crisp ? 'ЧЁТКИЕ' : 'ВО ВЕСЬ ЭКРАН'}`); } },
+    // Тема меню: каверы из Suno или старая синтезированная — для сравнения на слух.
+    { label: themeLabel(), change: (d, m) => {
+      const vs = GS.Music.variants('theme');
+      const i = vs.findIndex((v) => v.id === GS.Music.variant('theme'));
+      GS.Music.setVariant('theme', vs[(i + d + vs.length) % vs.length].id);
+      m.label(3, themeLabel());
+    } },
+    // Финальный босс — для теста: старый Опоссум, Мега-опоссум во весь экран или Мама-опоссум с выводком.
+    { label: bossLabel(), change: (d, m) => {
+      const i = Math.max(0, BOSSES.findIndex((b) => b[0] === S.finalBoss));
+      S.finalBoss = BOSSES[(i + d + BOSSES.length) % BOSSES.length][0];
+      GS.Save.write();
+      m.label(4, bossLabel());
+    } },
     { label: 'ПОЛНЫЙ ЭКРАН', action: () => { const sc = GS.game.scale; if (sc.isFullscreen) sc.stopFullscreen(); else sc.startFullscreen(); } },
     { label: 'НАЗАД', action: onBack },
   ];
   items[0].action = (m) => items[0].change(1, m);
   items[1].action = (m) => items[1].change(1, m);
+  items[3].action = (m) => items[3].change(1, m);
+  items[4].action = (m) => items[4].change(1, m);
   return items;
 };
 
@@ -140,9 +159,9 @@ GS.TitleScene = class TitleScene extends Phaser.Scene {
 
     // Живые риги героев.
     this.gen = new GS.Skeleton(this, 110, H - 18, GS.heroRig('gennadich'), 'gennadich/');
-    this.gen.baseScale = 3; this.gen.play('proud'); this.gen.showSlot('gun', false);
+    this.gen.baseScale = 3; this.gen.play('fidget'); this.gen.showSlot('gun', false);
     this.san = new GS.Skeleton(this, W - 110, H - 18, GS.heroRig('sanyara'), 'sanyara/');
-    this.san.baseScale = 3; this.san.facing = -1; this.san.play('proud'); this.san.showSlot('gun', false);
+    this.san.baseScale = 3; this.san.facing = -1; this.san.play('fidget'); this.san.showSlot('gun', false);
     this.pig = new GS.Skeleton(this, W / 2 + 120, H - 18, GS.enemyRigs.hryuchevo(), 'pig_pink/');
     this.pig.baseScale = 2; this.pig.play('idle'); this.pig.facing = -1;
     this.pigT = 0;
@@ -169,7 +188,8 @@ GS.TitleScene = class TitleScene extends Phaser.Scene {
       { label: 'КООП НА ДВОИХ', action: () => this.go('Select', { players: 2 }) },
       { label: 'ВЫБОР ЭТАПА', disabled: unlocked < 2, action: () => this.go('Select', { players: 1, pickStage: true }) },
       { label: 'НАСТРОЙКИ', action: () => this.buildSettings() },
-      { label: 'СТЕНД РИГОВ', action: () => this.go('RigLab') },
+      { label: 'ИНТРО', action: () => this.go('Intro') },
+      { label: 'ШОУРУМ АТАК', action: () => this.go('RigLab') },
     ];
     this.menu = new GS.Menu(this, GS.W / 2, 186, items, { gap: 15, controls: this.controls });
     this.drawButton();
@@ -213,9 +233,7 @@ GS.TitleScene = class TitleScene extends Phaser.Scene {
       g.lineStyle(1, GS.hex('#4fe03c'), pulse).strokeRoundedRect(Math.round(t.x - w / 2), Math.round(t.y - 7), Math.round(w), 14, 6);
       g.lineStyle(1, GS.hex('#b4ff5a'), pulse * 0.5).strokeRoundedRect(Math.round(t.x - w / 2) - 2, Math.round(t.y - 9), Math.round(w) + 4, 18, 8);
     }
-    // Герои живут своей жизнью.
-    this.fidgetT += dt;
-    if (this.fidgetT > 7) { this.fidgetT = 0; this.gen.play(this.gen.clipName === 'fidget' ? 'proud' : 'fidget'); this.san.play(this.san.clipName === 'fidget' ? 'proud' : 'fidget'); }
+    // Герои залипают с самого начала: Геннадич с уточкой, Саняра с кофе.
     this.gen.look.x = 1; this.san.look.x = 1;
     this.gen.tick(dt); this.san.tick(dt);
     this.pigT += dt;

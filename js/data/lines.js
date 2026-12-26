@@ -228,7 +228,7 @@ GS.LINES = {
       { img: 'story/hangar', lines: [['n', 'СЛЕДЫ ОПОССУМА ВЕДУТ В ЯДРО НЕЙРОСЕТИ — НА ОРБИТУ.'], ['s', 'ПЕШКОМ НЕ ДОЙДЁМ.'], ['g', 'SEEDANCE 2.0 ЗАПРАВЛЕН. ЛЕТИМ СПАСАТЬ ПРОДАКШН!']] },
     ],
     toBoss: [
-      { img: 'story/battle', lines: [['n', 'РАЗВЕДЧИК СБЕЖАЛ. ДОРОГА В ЯДРО НЕЙРОСЕТИ ОТКРЫТА.'], ['s', 'ТАМ ОН. ОПОССУМ-МАКС.'], ['g', 'ДВА МОЗГА — ОДИН ПРОД. ПОГНАЛИ!']] },
+      { img: 'story/battle', lines: [['n', 'РАЗВЕДЧИК СБЕЖАЛ. ДОРОГА В ЯДРО НЕЙРОСЕТИ ОТКРЫТА.'], ['s', 'ТАМ ОН. МЕГА-ОПОССУМ.'], ['g', 'ДВА МОЗГА — ОДИН ПРОД. ПОГНАЛИ!']] },
     ],
     ending: [
       { img: 'story/slingshot', lines: [['n', 'ОПОССУМ ПОВЕРЖЕН. ХРЮЧЕВО ВОЗВРАЩАЕТСЯ В ДАТАСЕТ.'], ['g', 'ХРЮК ДА КОД!']] },
@@ -241,7 +241,7 @@ GS.LINES = {
     g: { name: 'ГЕННАДИЧ', color: '#4fe03c', portrait: 'portrait/gennadich_open', pitch: 1.0 },
     s: { name: 'САНЯРА', color: '#b08cff', portrait: 'portrait/sanyara_open', pitch: 0.85 },
     y: { name: 'ЮРИЧ', color: '#ff5a4a', portrait: 'portrait/yurich_open', pitch: 0.75 },
-    o: { name: 'ОПОССУМ-МАКС', color: '#ff5a4a', portrait: 'portrait/opossum', pitch: 0.5 },
+    o: { name: 'МЕГА-ОПОССУМ', color: '#ff5a4a', portrait: 'portrait/opossum', pitch: 0.5 },
     d: { name: 'ДИЗТЕХИ', color: '#ffd84a', portrait: null, pitch: 1.2 },
     n: { name: '', color: '#e2e4f0', portrait: null, pitch: 1.1 },
   },

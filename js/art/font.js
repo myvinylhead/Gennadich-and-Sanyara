@@ -112,7 +112,8 @@ GS.Font = (() => {
 
   // Нормализация: строчные → заглавные, неизвестные символы → '?'.
   function norm(str) {
-    let s = String(str).toUpperCase().replace(/Ё/g, 'Е').replace(/\t/g, ' ');
+    let s = String(str).toUpperCase().replace(/\t/g, ' ');
+    s = s.replace(/Ё/g, 'Е');
     let out = '';
     for (const ch of s) out += ch === '\n' || G[ch] ? ch : '?';
     return out;
@@ -210,6 +211,19 @@ GS.text = (scene, x, y, str, { color = '#ffffff', outline = true, scale = 1, ori
   const t = scene.add.bitmapText(Math.round(x), Math.round(y), outline ? 'pixo' : 'pix', s, 7, align);
   t.setTint(GS.hex(color));
   if (scale !== 1) t.setScale(scale);
+  // Центрирование по самим буквам: рамка строки у Phaser включает пробел после последней буквы и межстрочный запас
+  // снизу, из-за чего центрированный текст съезжал влево и вверх. Для origin 0.5 считаем центр по пикселям букв.
+  const bounds = t.getTextBounds;
+  t.getTextBounds = function getTextBounds(round) {
+    const b = bounds.call(this, round);
+    const L = b.local;
+    if (L.width > 0) {
+      const sx = Math.abs(this.scaleX) || 1, sy = Math.abs(this.scaleY) || 1;
+      if (this.originX === 0.5) this._displayOriginX = Math.round(0.5 * (L.width - 2) * sx) / sx;
+      if (this.originY === 0.5) this._displayOriginY = Math.round(0.5 * (L.height - 4) * sy) / sy;
+    }
+    return b;
+  };
   t.setOrigin(origin[0], origin[1]);
   if (depth !== null) t.setDepth(depth);
   t.setText = ((orig) => function setText(v) { return orig.call(this, GS.Font.norm(v)); })(t.setText);

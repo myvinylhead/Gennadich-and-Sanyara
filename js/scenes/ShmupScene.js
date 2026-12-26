@@ -161,7 +161,7 @@ GS.Ship = class Ship {
     if (sc.hud) sc.hud.flashPortrait(this.index);
     if (this.hp <= 0) { this.die(); return true; }
     if (Math.random() < 0.5) this.say('hurt', { weak: true });
-    if (sc.stickers && Math.random() < 0.3) sc.stickers.show('hurt');
+    if (sc.stickers && Math.random() < 0.15) sc.stickers.show('hurt');
     return true;
   }
 

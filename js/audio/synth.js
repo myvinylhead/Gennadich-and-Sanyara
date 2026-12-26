@@ -36,6 +36,7 @@ GS.Synth = (() => {
   }
 
   function applyVolumes() {
+    if (GS.Music && GS.Music.syncVolume) GS.Music.syncVolume();
     if (!ctx) return;
     const s = GS.Save.data.settings;
     sfxBus.gain.value = s.sfx * 0.7;
@@ -129,7 +130,7 @@ GS.Synth = (() => {
     unlock,
     applyVolumes,
     get ctx() { return ctx; },
-    setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : 0.9; },
+    setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : 0.9; if (GS.Music && GS.Music.syncVolume) GS.Music.syncVolume(); },
     get muted() { return muted; },
 
     shootCode() {
@@ -145,6 +146,16 @@ GS.Synth = (() => {
     shootRed() {
       if (!gate('shoot', 0.04)) return;
       tone({ freq: 700, slideTo: 260, type: 'sawtooth', dur: 0.08, vol: 0.06 });
+    },
+    // «Палитра»: сайфай-«пиу» — резкий спад частоты с металлическим дрожанием, мягкий низ и щелчок.
+    // Лучи чуть отличаются по высоте и стерео (два ствола), чтобы очередь не звучала однообразно.
+    shootHue(i = 0) {
+      if (!gate('shoot', 0.04)) return;
+      const k = [1, 1.07, 0.94][i % 3];
+      const pan = i % 2 ? 0.15 : -0.15;
+      tone({ freq: 2400 * k, slideTo: 220 * k, type: 'sawtooth', dur: 0.13, vol: 0.045, vibrato: 140, vibRate: 60, pan });
+      tone({ freq: 1200 * k, slideTo: 140 * k, type: 'sine', dur: 0.1, vol: 0.09, pan });
+      noise({ dur: 0.03, vol: 0.04, filter: 'highpass', freq: 5000 });
     },
     charge(level) {
       if (!gate('charge', 0.07)) return;
@@ -162,6 +173,11 @@ GS.Synth = (() => {
     slash() {
       noise({ dur: 0.16, vol: 0.2, filter: 'highpass', freq: 2500, freqTo: 6000 });
       tone({ freq: 1800, slideTo: 3200, type: 'sine', dur: 0.1, vol: 0.04 });
+    },
+    // Катана входит в ножны: короткий металлический щелчок.
+    sheathe() {
+      tone({ freq: 2600, slideTo: 2200, type: 'square', dur: 0.025, vol: 0.05 });
+      tone({ freq: 1700, type: 'square', dur: 0.03, vol: 0.05, delay: 0.035 });
     },
     blade() {
       noise({ dur: 0.3, vol: 0.25, filter: 'bandpass', freq: 900, freqTo: 4000, q: 0.7 });
@@ -264,6 +280,24 @@ GS.Synth = (() => {
       tone({ freq: 90, slideTo: 40, type: 'sine', dur: 0.2, vol: 0.3 });
       noise({ dur: 0.12, vol: 0.15, filter: 'lowpass', freq: 400 });
     },
+    claw() {
+      if (!gate('claw', .12)) return;
+      noise({ dur:.11, vol:.12, freq:2900, freqTo:650, q:2 });
+      noise({ dur:.08, vol:.08, freq:1750, freqTo:420, delay:.035 });
+    },
+    chomp() {
+      noise({ dur:.09, vol:.27, freq:3100, freqTo:380 });
+      tone({ freq:370, slideTo:65, type:'triangle', dur:.11, vol:.23 });
+      tone({ freq:105, slideTo:40, type:'sine', dur:.2, vol:.23, delay:.03 });
+    },
+    fracture() {
+      for (let i=0;i<5;i++) noise({ delay:.046*i, dur:.045+.02*i, vol:.15,
+        freq:2600-380*i, freqTo:280, q:1.6 });
+    },
+    beamCharge() {
+      tone({ freq:115, slideTo:780, type:'triangle', dur:1.18, vol:.15, attack:.23 });
+      tone({ freq:235, slideTo:1570, type:'sine', dur:.94, delay:.23, vol:.07, attack:.46 });
+    },
     roar() {
       noise({ dur: 1.0, vol: 0.3, filter: 'bandpass', freq: 500, freqTo: 250, q: 1.2 });
       tone({ freq: 160, slideTo: 70, type: 'sawtooth', dur: 1.0, vol: 0.14, vibrato: 12, vibRate: 18 });
@@ -291,6 +325,34 @@ GS.Synth = (() => {
     menuMove() { tone({ freq: 660, type: 'square', dur: 0.04, vol: 0.05 }); },
     menuSelect() { [660, 990].forEach((f, i) => tone({ freq: f, type: 'square', dur: 0.06, vol: 0.06, delay: i * 0.06 })); },
     sticker() { tone({ freq: 500, slideTo: 1500, type: 'triangle', dur: 0.12, vol: 0.06 }); },
+    // Заставка «ДИЗТЕХИ ГЕЙМС»: глитч-вжух и мажорное арпеджио с аккордом в конце.
+    // Заставка студии: пиксели слетаются (шелест вверх), удар молнии (треск + раскат), искорки-дуги.
+    assemble() {
+      noise({ dur: 0.9, vol: 0.07, freq: 600, freqTo: 5000, q: 2 });
+      tone({ freq: 220, slideTo: 1320, type: 'triangle', dur: 0.9, vol: 0.05, vibrato: 18, vibRate: 14 });
+    },
+    thunder() {
+      noise({ dur: 0.12, vol: 0.32, filter: 'highpass', freq: 3000 });
+      tone({ freq: 1800, slideTo: 120, type: 'sawtooth', dur: 0.18, vol: 0.08 });
+      noise({ dur: 1.1, vol: 0.3, filter: 'lowpass', freq: 900, freqTo: 60, delay: 0.05 });
+      tone({ freq: 70, slideTo: 32, type: 'sine', dur: 0.8, vol: 0.28, delay: 0.04 });
+    },
+    zap() {
+      noise({ dur: 0.05, vol: 0.05, filter: 'bandpass', freq: 4200, q: 3 });
+      tone({ freq: 2600, slideTo: 1400, type: 'square', dur: 0.04, vol: 0.02 });
+    },
+    // Резиновая уточка Геннадича: «кря» — два гнусавых писка вниз.
+    quack() {
+      [0, 0.13].forEach((d, i) => {
+        tone({ freq: i ? 760 : 820, slideTo: i ? 420 : 520, type: 'sawtooth', dur: 0.1, vol: 0.09, delay: d, vibrato: 40, vibRate: 35 });
+        noise({ dur: 0.08, vol: 0.05, filter: 'bandpass', freq: 1400, q: 4, delay: d });
+      });
+    },
+    logo() {
+      noise({ dur: 0.35, vol: 0.08, filter: 'bandpass', freq: 2400 });
+      [523, 659, 784, 1046].forEach((f, i) => tone({ freq: f, type: 'square', dur: 0.09, vol: 0.06, delay: 0.25 + i * 0.09 }));
+      [523, 784, 1046, 1318].forEach((f) => tone({ freq: f, type: 'triangle', dur: 0.9, vol: 0.05, delay: 0.66, vibrato: 6, vibRate: 6 }));
+    },
     win() {
       const seq = [523, 659, 784, 1047, 988, 1047, 1319, 1568];
       seq.forEach((f, i) => tone({ freq: f, type: 'square', dur: i === seq.length - 1 ? 0.6 : 0.11, vol: 0.07, delay: i * 0.11, vibrato: i === seq.length - 1 ? 6 : 0 }));

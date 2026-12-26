@@ -350,10 +350,35 @@ GS.HeroArt = (() => {
     p.rect(0, 0, 5, 1, '#6a3c20');
     p.rim({ '#f2ece0': '#c8bca8' }, -1, 0, 1);
   }
+  // Кружка «ручкой к ладони»: ручка слева, сама кружка впереди кулака (Саняра держит её в передней руке).
+  function mugH(p) {
+    p.rect(2, 0, 5, 6, '#f2ece0'); p.rect(0, 1, 2, 3, '#f2ece0'); p.px(0, 2, null); p.px(1, 2, null);
+    p.rect(3, 1, 3, 1, '#3a2a2a');
+    p.rect(2, 0, 5, 1, '#6a3c20');
+    p.rim({ '#f2ece0': '#c8bca8' }, -1, 0, 1);
+  }
+  // Резиновая уточка Геннадича — отладка «объясни код уточке».
+  function duck(p) {
+    const y = '#ffd84a', ys = '#d89a20';
+    p.rect(0, 3, 6, 3, y); p.px(0, 2, y); p.rect(1, 5, 5, 1, ys);
+    p.rect(3, 0, 3, 3, y); p.px(4, 1, GS.PAL.ink);
+    p.rect(6, 1, 1, 2, '#ff7a2a');
+    p.px(2, 4, ys);
+  }
   function katana(p) {
     p.rect(0, 1, 5, 2, '#2b1f2a'); p.px(1, 1, '#d0a040'); p.px(3, 2, '#d0a040');
     p.rect(5, 0, 1, 4, '#d0a040');
     p.rect(6, 1, 15, 2, '#dfe6f0'); p.rect(6, 2, 15, 1, '#a8b2c4'); p.px(21, 1, '#ffffff');
+  }
+
+  // Ножны Юрича на поясе: слева хвост ножен, справа — гарда и рукоять (full) или пустое устье (вынута).
+  function saya(p, full) {
+    p.rect(0, 1, 16, 2, '#2a1e26'); p.rect(1, 1, 14, 1, '#4a3444');
+    p.rect(0, 1, 1, 2, '#d0a040'); p.rect(15, 1, 1, 2, '#d0a040'); p.px(6, 2, '#d0a040');
+    if (!full) return;
+    p.rect(16, 1, 1, 2, '#c8ccd8');
+    p.rect(17, 0, 1, 4, '#d0a040');
+    p.rect(18, 1, 6, 2, '#2b1f2a'); p.px(19, 1, '#d0a040'); p.px(21, 2, '#d0a040'); p.px(23, 1, '#d0a040');
   }
 
   // Минимальные размеры холстов и точки вращения (до обводки).
@@ -375,7 +400,10 @@ GS.HeroArt = (() => {
     mouth: [7, 5, [0, 0]],
     laptop: [12, 10, [6, 9]],
     mug: [7, 6, [1, 4]],
+    mugH: [7, 6, [1, 3]],
+    duck: [7, 6, [3, 5]],
     katana: [22, 4, [2, 2]],
+    saya: [24, 4, [17, 2]],
   };
 
   return {
@@ -422,7 +450,11 @@ GS.HeroArt = (() => {
         const q = new GS.Pix(14, 10); laptop(q); p.stamp(q, 0, 0);
       });
       GS.makePart(scene, 'hero/mug', LAYOUT.mug[0], LAYOUT.mug[1], LAYOUT.mug[2], (p) => mug(p));
+      GS.makePart(scene, 'hero/mugH', LAYOUT.mugH[0], LAYOUT.mugH[1], LAYOUT.mugH[2], (p) => mugH(p));
+      GS.makePart(scene, 'hero/duck', LAYOUT.duck[0], LAYOUT.duck[1], LAYOUT.duck[2], (p) => duck(p));
       GS.makePart(scene, 'hero/katana', LAYOUT.katana[0], LAYOUT.katana[1], LAYOUT.katana[2], (p) => katana(p));
+      GS.makePart(scene, 'hero/saya', LAYOUT.saya[0], LAYOUT.saya[1], LAYOUT.saya[2], (p) => saya(p, true));
+      GS.makePart(scene, 'hero/sayaE', LAYOUT.saya[0], LAYOUT.saya[1], LAYOUT.saya[2], (p) => saya(p, false));
       GS.makePart(scene, 'hero/none', 1, 1, [0, 0], () => {}, { outline: false });
 
       // Портреты для HUD: голова + глаза + рот в одном холсте.

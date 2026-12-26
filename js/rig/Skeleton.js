@@ -28,9 +28,23 @@ GS.buildClips = (raw) => {
       prev = full;
       return full;
     });
-    out[name] = { loop: !!c.loop, keys, dur: keys[keys.length - 1].t, fade: c.fade };
+    // rate — своя частота пересчёта позы (по умолчанию у рига 15 к/с): медленным клипам нужна плавность.
+    out[name] = { loop: !!c.loop, keys, dur: keys[keys.length - 1].t, fade: c.fade, rate: c.rate };
   }
   return out;
+};
+
+// Поворот всего героя вокруг центра тела (c — высота центра над стопами) поверх клипа: кости root и стопы
+// (стопы абсолютные). Для нарисованных героев — кратно 90°, чтобы пиксели не размазывались.
+GS.spinRig = (rig, deg, c = 22) => {
+  const r = deg * GS.DEG;
+  rig.addRot.root = deg; rig.addRot.footF = deg; rig.addRot.footB = deg;
+  rig.addPos.rootX = Math.round(-c * Math.sin(r));
+  rig.addPos.rootY = Math.round(-c + c * Math.cos(r));
+};
+GS.unspinRig = (rig) => {
+  delete rig.addRot.root; delete rig.addRot.footF; delete rig.addRot.footB;
+  delete rig.addPos.rootX; delete rig.addPos.rootY;
 };
 
 GS.sampleClip = (clip, time) => {
@@ -104,6 +118,7 @@ GS.Skeleton = class Skeleton extends Phaser.GameObjects.Container {
     this.fadeDur = 0.1;
 
     this.addRot = {};      // аддитивные повороты, градусы
+    this.addPos = {};      // аддитивные смещения костей: { torsoX: -1, hipsY: 2 } — отдача, присед при заряде
     this.ik = {};          // цели IK: имя цепочки → { x, y, bend }
     this.worldRot = {};    // прямые мировые повороты, радианы (в системе «0 = вниз»)
     this.look = { x: 0, y: 0 };
@@ -152,7 +167,7 @@ GS.Skeleton = class Skeleton extends Phaser.GameObjects.Container {
     }
     this.clipName = name;
     this.clipTime = 0;
-    this.stepAcc = this.stepRate; // новая поза — сразу
+    this.stepAcc = 1; // новая поза — сразу
   }
 
   get clipDone() {
@@ -176,10 +191,13 @@ GS.Skeleton = class Skeleton extends Phaser.GameObjects.Container {
       const d = clip.dur;
       const a = clip.loop ? prevT % d : Math.min(prevT, d);
       const b = clip.loop ? this.clipTime % d : Math.min(this.clipTime, d);
-      clip.keys.forEach((k) => {
-        if (!k.ev) return;
-        const hit = b >= a ? k.t > a && k.t <= b : k.t > a || k.t <= b;
-        if (hit && b !== a) this.emit('ev', k.ev);
+      clip.keys.forEach((k, i) => {
+        const crossed = b !== a && (b >= a ? k.t > a && k.t <= b : k.t > a || k.t <= b);
+        if (!crossed) return;
+        // Ключ после «снапа» или с событием (удар) — позу пересчитать сразу, не дожидаясь шага:
+        // иначе стоп-кадр на попадании покажет ещё замах.
+        if (k.ev || (i > 0 && clip.keys[i - 1].ease === 'step')) this.stepAcc = 1;
+        if (k.ev) this.emit('ev', k.ev);
       });
     }
 
@@ -188,8 +206,9 @@ GS.Skeleton = class Skeleton extends Phaser.GameObjects.Container {
     if (this.blinkLeft > 0) this.blinkLeft -= dt;
     if (this.talking > 0) { this.talking -= dt; this.talkT += dt; }
 
-    if (this.stepAcc >= this.stepRate) {
-      this.stepAcc %= this.stepRate;
+    const rate = (clip && clip.rate) || this.stepRate;
+    if (this.stepAcc >= rate) {
+      this.stepAcc %= rate;
       this.samplePose();
     }
 
@@ -262,8 +281,8 @@ GS.Skeleton = class Skeleton extends Phaser.GameObjects.Container {
     for (const b of this.order) {
       const v = p[b.name];
       b.r = ((typeof v === 'number' ? v : 0) + (this.addRot[b.name] || 0)) * GS.DEG;
-      b.x = p[b.name + 'X'] || 0;
-      b.y = p[b.name + 'Y'] || 0;
+      b.x = (p[b.name + 'X'] || 0) + (this.addPos[b.name + 'X'] || 0);
+      b.y = (p[b.name + 'Y'] || 0) + (this.addPos[b.name + 'Y'] || 0);
       if (this.pixelSafe) { b.x = Math.round(b.x); b.y = Math.round(b.y); }
     }
     this.fk();
@@ -319,6 +338,12 @@ GS.Skeleton = class Skeleton extends Phaser.GameObjects.Container {
       if (!s.swap) continue;
       const v = p[s.name];
       this.setSlot(s.name, typeof v === 'string' ? v : s.defPart);
+    }
+    // noGun в позе (победа, смерть) прячет бластер, чтобы читался силуэт; после позы — возвращаем как было.
+    const gun = this.slots.gun;
+    if (gun) {
+      if (p.noGun) { if (this.gunStash == null) this.gunStash = gun.img.visible; gun.img.setVisible(false); }
+      else if (this.gunStash != null) { gun.img.setVisible(this.gunStash); this.gunStash = null; }
     }
 
     for (const s of this.slotList) {
@@ -382,4 +407,33 @@ GS.Skeleton = class Skeleton extends Phaser.GameObjects.Container {
   }
 
   setTintAll(color) { this.slotList.forEach((s) => (color === null ? (s.tint ? s.img.setTint(s.tint) : s.img.clearTint()) : s.img.setTintFill(color))); }
+};
+
+// Дуга реза: полумесяц перед героем (как росчерк клинка), вспыхивает и тает. facing — ±1, s — масштаб рига.
+GS.slashArc = (sc, x, y, facing, color = 0xffe14a, s = 1, depth = 40) => {
+  const R = 15, c = 0.35 * R, r = 1.158 * R, pts = [];
+  for (let i = 0; i <= 12; i++) { const a = -1.25 + 2.5 * i / 12; pts.push({ x: Math.cos(a) * R, y: Math.sin(a) * R }); }
+  for (let i = 12; i >= 0; i--) { const a = -0.96 + 1.92 * i / 12; pts.push({ x: -c + Math.cos(a) * r, y: Math.sin(a) * r }); }
+  const g = sc.add.graphics().setDepth(depth).setPosition(x, y).setScale(facing * s, s);
+  g.fillStyle(color, 1).fillPoints(pts, true);
+  g.lineStyle(1, 0xffffff, 1).beginPath();
+  for (let i = 0; i <= 12; i++) { const a = -1.15 + 2.3 * i / 12; const px = Math.cos(a) * R, py = Math.sin(a) * R; if (i) g.lineTo(px, py); else g.moveTo(px, py); }
+  g.strokePath();
+  sc.tweens.add({ targets: g, alpha: 0, scaleX: facing * s * 1.3, scaleY: s * 1.1, duration: 170, ease: 'Quad.out', onComplete: () => g.destroy() });
+  return g;
+};
+
+// Остаточные изображения (after-images) рига: копия всех видимых деталей, залитая цветом, тает за ms.
+GS.ghostRig = (rig, color = 0x8cf2ff, ms = 180, alpha = 0.55) => {
+  const sc = rig.scene;
+  const c = sc.add.container(rig.x, rig.y).setScale(rig.scaleX, rig.scaleY).setDepth(rig.depth - 1);
+  rig.slotList.forEach((s) => {
+    const im = s.img;
+    if (!im.visible || !im.texture || im.texture.key === '__MISSING' || im.texture.key === 'hero/none') return;
+    const g = sc.add.image(im.x, im.y, im.texture.key, im.frame.name).setOrigin(im.originX, im.originY).setRotation(im.rotation).setTintFill(color);
+    c.add(g);
+  });
+  c.setAlpha(alpha);
+  sc.tweens.add({ targets: c, alpha: 0, duration: ms, onComplete: () => c.destroy() });
+  return c;
 };

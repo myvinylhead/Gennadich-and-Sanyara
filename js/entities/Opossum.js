@@ -1,4 +1,4 @@
-// Босс: Опоссум-Макс, «Ошибка генерации». Три фазы, у каждой — свой набор атак.
+// Босс: Мега-опоссум, «Ошибка генерации». Три фазы, у каждой — свой набор атак.
 GS.Opossum = class Opossum {
   constructor(scene, x, y) {
     const B = GS.TUNING.boss;
@@ -71,7 +71,7 @@ GS.Opossum = class Opossum {
     GS.Synth.roar();
     this.scene.fx.shake(800, 4);
     this.scene.fx.glitch(600, 1.5);
-    this.scene.chatter.say(this, n === 2 ? 'ПРОМПТ ОБНОВЛЁН: БОЛЬШЕ ХАОСА!' : 'ОПОССУМ-МАКС. МАКСИМУМ.', { priority: true, time: 2 });
+    this.scene.chatter.say(this, n === 2 ? 'ПРОМПТ ОБНОВЛЁН: БОЛЬШЕ ХАОСА!' : 'МЕГА-ОПОССУМ. МАКСИМУМ.', { priority: true, time: 2 });
     if (n === 3) this.aura.setConfig ? null : null;
     this.scene.onBossPhase(n);
   }

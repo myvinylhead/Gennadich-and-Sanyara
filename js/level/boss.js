@@ -10,11 +10,25 @@
   GS.LEVEL_BOSS = {
     id: 'boss',
     name: 'ЯДРО НЕЙРОСЕТИ',
-    subtitle: 'БОСС: ОПОССУМ-МАКС',
+    subtitle: 'БОСС: МЕГА-ОПОССУМ',
     theme: 'core',
     music: 'boss',
-    boss: true,
+    // Финальный Мега-опоссум во весь экран (js/entities/OpossumMax.js): арена перестраивается — декор не ставим,
+    // артефакт падает на пол по центру, ящик меха — над полом, который не тонет во 2-й фазе.
+    boss: 'opossum',
+    bossFloats: true,
+    noDecor: true,
     bossMech: true,
+    bossMechX: 168,
+    bossPhases: { 2: 'ПЕРЕСБОРКА АРЕНЫ', 3: 'ПРИЛИВ ДАННЫХ', 4: 'МАКСИМУМ' },
+    // Финальный босс выбирается в настройках (ФИНАЛЬНЫЙ БОСС) — для теста: эти поля ложатся поверх описания.
+    variants: {
+      max: {},
+      max2: { boss: 'max2', bossFloats: false, bossMech: false, bossPhases: {}, bossSub: 'ГИГАНТ' },
+      old: { boss: 'old', bossFloats: false, noDecor: false, bossMechX: null, bossPhases: null },
+      mama: { boss: 'mama', bossFloats: false, noDecor: false, bossMechX: null, bossName: 'МАМА-ОПОССУМ', bossSub: 'ВЫВОДОК ПРОЦЕССОВ',
+        bossPhases: { 2: 'ВИСИТ НА ХВОСТЕ', 3: 'ВЕСЬ ВЫВОДОК' } },
+    },
     signs: [],
     map: c.rows,
     parTime: 180,

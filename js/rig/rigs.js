@@ -22,6 +22,8 @@ GS.heroRig = (hero) => {
     { name: 'head', parent: 'torso', x: 0, y: D.neckY, snap: !!spr },
     { name: 'tuft', parent: 'head', x: hero === 'sanyara' ? -3 : -1, y: hero === 'sanyara' ? -15 : -16, r: hero === 'sanyara' ? 145 : 190, len: 5 },
     { name: 'pack', parent: 'torso', x: -5, y: -9 },
+    // Ножны катаны Юрича — на поясе, рукоять вперёд-вверх. saya / sayaX / sayaY в клипе двигают их при выхватывании.
+    { name: 'saya', parent: 'torso', x: 5, y: -3, r: -20 },
     { name: 'antenna', parent: 'pack', x: -3, y: -1, r: 180, len: 7 },
     { name: 'armB', parent: 'torso', x: D.shoulderB[0], y: D.shoulderB[1] },
     { name: 'foreB', parent: 'armB', x: 0, y: D.armLen },
@@ -37,6 +39,8 @@ GS.heroRig = (hero) => {
     { name: 'foreF', parent: 'armF', x: 0, y: D.armLen },
     { name: 'handF', parent: 'foreF', x: 0, y: D.armLen },
     { name: 'gun', parent: 'handF', x: 0, y: 0, r: -90 },
+    // Хват клинка — в центре кулака (перчатка тянется от запястья вперёд), а не в запястье.
+    { name: 'grip', parent: 'handF', x: 0, y: D.grip ?? 4, r: -90 },
   ];
 
   const slots = [
@@ -47,12 +51,14 @@ GS.heroRig = (hero) => {
     { name: 'thighB', bone: 'thighB', part: 'thigh', tint: BACK },
     { name: 'shinB', bone: 'shinB', part: 'shin', tint: BACK },
     { name: 'footB', bone: 'footB', part: 'boot', tint: BACK },
-    { name: 'pack', bone: 'pack', part: hero === 'sanyara' || (spr && hero !== 'yurich') ? null : 'pack' }, // у Юрича — ножны катаны
+    { name: 'pack', bone: 'pack', part: hero === 'sanyara' || hero === 'yurich' || spr ? null : 'pack' },
     { name: 'antenna', bone: 'antenna', part: hero === 'gennadich' && !spr ? 'antenna' : null, rot: 180 },
     { name: 'thighF', bone: 'thighF', part: 'thigh' },
     { name: 'shinF', bone: 'shinF', part: 'shin' },
     { name: 'footF', bone: 'footF', part: 'boot' },
     { name: 'torso', bone: 'torso', part: 'torso' },
+    // Ножны поверх пояса: в клипах атак ключ sheath — '/hero/saya' (катана в ножнах) или '/hero/sayaE' (вынута).
+    { name: 'sheath', bone: 'saya', part: hero === 'yurich' ? '/hero/saya' : null, swap: true },
     { name: 'tuft', bone: 'tuft', part: hero === 'gennadich' && !spr ? 'tuft' : null, rot: 180 },
     { name: 'head', bone: 'head', part: 'head' },
     { name: 'eyes', bone: 'head', part: 'eyes_open', x: D.eyesAt[0], y: D.eyesAt[1] },
@@ -62,10 +68,14 @@ GS.heroRig = (hero) => {
     { name: 'mouth', bone: 'head', part: 'mouth_smile', x: D.mouthAt[0], y: D.mouthAt[1] },
     { name: 'laptop', bone: 'prop', part: null, swap: true },
     { name: 'gun', bone: 'gun', part: 'gun', rot: 90 },
-    { name: 'blade', bone: 'gun', part: null, rot: 90 },
+    { name: 'blade', bone: 'grip', part: null, rot: 90, swap: true }, // клинок в руке: ключ blade в клипах атак
     { name: 'armF', bone: 'armF', part: 'armU' },
     { name: 'foreF', bone: 'foreF', part: 'armL' },
+    { name: 'mugF', bone: 'handF', part: null, swap: true, x: 0, y: 3, fixed: true }, // кофе в передней руке (залипание Саняры)
     { name: 'handF', bone: 'handF', part: 'glove', rot: D.gloveRot },
+    // Игрушка в руке (toyH) и в полёте (toy — на кости prop, её двигают ключи propX / propY): уточка Геннадича.
+    { name: 'toyH', bone: 'handF', part: null, swap: true, x: 0, y: 3, fixed: true },
+    { name: 'toy', bone: 'prop', part: null, swap: true, fixed: true },
   ];
 
   const springs = [

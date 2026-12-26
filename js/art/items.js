@@ -133,12 +133,23 @@ GS.ItemArt = (() => {
       mk('obj/gridplat', 48, 6, gridPlat, false);
       mk('obj/platform', 48, 8, platform, false);
       mk('obj/bubble', 34, 34, (p) => { p.ring(17, 17, 14.5, 16, '#b4ff5a'); p.ring(17, 17, 13, 14.5, 'rgba(180,255,90,0.35)'); p.rect(9, 8, 3, 2, '#ffffff'); }, false);
-      mk('obj/shield', 30, 40, (p) => { p.ring(15, 20, 13, 14.5, 'rgba(176,140,255,0.9)'); p.ellipse(15, 20, 13, 18, 'rgba(176,140,255,0.18)'); p.ring(15, 20, 13, 14.5, '#c8a8ff'); }, false);
+      // Пузырь-щит: овал вокруг всего героя (герой ~31×50) — яркий обод, лёгкая заливка, блик слева сверху.
+      mk('obj/shield', 44, 62, (p) => {
+        p.ellipse(22, 31, 21.5, 30.5, '#ece0ff');
+        p.ellipse(22, 31, 20.5, 29.5, '#b890ff');
+        p.ellipse(22, 31, 19.5, 28.5, 'rgba(176,140,255,0.5)');
+        p.ellipse(22, 31, 19, 28, 'rgba(176,140,255,0.14)');
+        for (let a = 3.5; a < 4.6; a += 0.08) p.px(22 + Math.cos(a) * 16, 31 + Math.sin(a) * 24, 'rgba(255,255,255,0.85)');
+        p.rect(8, 16, 2, 2, '#ffffff');
+        for (let a = 0.3; a < 1.0; a += 0.12) p.px(22 + Math.cos(a) * 17, 31 + Math.sin(a) * 25, 'rgba(230,210,255,0.6)');
+      }, false);
 
       // Снаряды героев.
       ['</>', '{}', '[]', '<>'].forEach((s, i) => mk('shot/code' + i, GS.Font.width(s), 7, (p) => glyph(p, s, '#8cff3a'), true));
       mk('shot/pixel', 5, 5, (p) => { p.rect(0, 0, 5, 5, '#d08cff'); p.rect(1, 1, 2, 2, '#ffffff'); });
       mk('shot/pixelBig', 11, 11, (p) => { p.rect(0, 0, 11, 11, '#b08cff'); p.rect(2, 2, 7, 7, '#e8d8ff'); p.rect(3, 3, 3, 3, '#ffffff'); for (let i = 0; i < 11; i += 2) { p.px(i, 0, '#7d52d6'); p.px(0, i, '#7d52d6'); } });
+      // Лучи «Палитры»: короче и с хвостиком-мазком, в отличие от сплошного луча Юрича.
+      GS.HUE_SHOTS.forEach((h, i) => mk('shot/hue' + i, 11, 3, (p) => { p.rect(0, 1, 3, 1, h.body); p.rect(3, 0, 8, 3, h.body); p.rect(5, 1, 6, 1, h.core); p.px(10, 0, h.core); p.px(10, 2, h.core); }, false));
       mk('shot/red', 10, 3, (p) => { p.rect(0, 0, 10, 3, '#ff5a4a'); p.rect(3, 1, 7, 1, '#ffe0a0'); }, false);
       mk('shot/mech', 12, 5, (p) => { p.rect(0, 0, 12, 5, '#ff9a3a'); p.rect(3, 1, 9, 3, '#ffe0a0'); }, false);
       // Снаряды врагов.

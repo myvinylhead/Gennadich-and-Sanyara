@@ -1,4 +1,10 @@
 // Снаряды героев и врагов на общих физических группах с переиспользованием.
+// Цвета лучей «Палитры» Саняры (по кругу): основа и светлая сердцевина.
+GS.HUE_SHOTS = [
+  { color: 0xb08cff, body: '#b08cff', core: '#f2e8ff' },
+  { color: 0x5aff7a, body: '#5aff7a', core: '#e6ffe8' },
+  { color: 0xffe14a, body: '#ffe14a', core: '#fffbe0' },
+];
 GS.Shots = class Shots {
   constructor(scene) {
     this.scene = scene;
@@ -47,6 +53,10 @@ GS.Shots = class Shots {
       case 'pixelBig':
         s = this.spawn(this.player, 'shot/pixelBig', x, y, dx * sp * 1.1, dy * sp * 1.1, { life: 1.1, damage: H.chargeDamage, pierce: 4, kind, owner, w: 11, h: 11, spin: 8 });
         break;
+      case 'hue':
+        s = this.spawn(this.player, 'shot/hue' + (mods.hue || 0), x, y, dx * sp, dy * sp, { life: H.life, damage: H.damage, kind, owner, rotate: true, w: 6, h: 4 });
+        if (s) s.hueColor = GS.HUE_SHOTS[mods.hue || 0].color;
+        break;
       case 'red':
         s = this.spawn(this.player, 'shot/red', x, y, dx * sp, dy * sp, { life: H.life, damage: H.damage, kind, owner, rotate: true, w: 6, h: 4 });
         break;
@@ -86,6 +96,7 @@ GS.Shots = class Shots {
     const fxm = this.scene.fx;
     if (fx && fxm) {
       if (s.kind === 'code') fxm.code(s.x, s.y, 2);
+      else if (s.kind === 'hue') fxm.sparks(s.x, s.y, 4, s.hueColor || 0xb08cff);
       else if (s.kind === 'pixel' || s.kind === 'pixelBig') fxm.burst(s.x, s.y, s.kind === 'pixelBig' ? 10 : 4, ['v', 'w']);
       else if (s.kind === 'slime') fxm.goo(s.x, s.y, 4);
       else if (s.kind === 'slimeG') fxm.goo(s.x, s.y, 4, true);

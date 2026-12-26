@@ -12,7 +12,7 @@ GS.Bubble = class Bubble {
     return owner.bubble;
   }
 
-  constructor(scene, owner, text, { color = '#140c1e', bg = 0xffffff, time = null, maxW = 150, depth = 70 } = {}) {
+  constructor(scene, owner, text, { color = '#140c1e', bg = 0xffffff, time = null, maxW = 150, depth = 70, speaker = null } = {}) {
     this.scene = scene;
     this.owner = owner;
     this.alive = true;
@@ -28,6 +28,11 @@ GS.Bubble = class Bubble {
     this.h = lines.length * 10 + 4;
     this.g = scene.add.graphics().setDepth(depth);
     this.txt = scene.add.bitmapText(0, 0, 'pix', '', 7).setTint(GS.hex(color)).setDepth(depth + 1);
+    if (speaker) {
+      this.label = scene.add.bitmapText(0, 0, 'pix', speaker, 7).setTint(0xff97ac).setDepth(depth + 1);
+      this.w = Math.max(tw, GS.Font.width(speaker)) + 20;
+      this.h = lines.length * 10 + 24;
+    }
     this.bg = bg;
     this.pitch = owner.voice || 1;
     this.scale = 0.2;
@@ -35,6 +40,19 @@ GS.Bubble = class Bubble {
   }
 
   draw(x, y, tailX) {
+    if (this.label) {
+      const bottom = y + this.h;
+      const base = GS.util.clamp(tailX + (tailX < x + this.w / 2 ? 18 : -18), x + 17, x + this.w - 17);
+      this.g.clear();
+      for (const [pad, color] of [[4, 0x100b21], [2, 0xff9db4], [0, this.bg]]) {
+        this.g.fillStyle(color)
+          .fillRoundedRect(x - pad, y - pad, this.w + 2 * pad, this.h + 2 * pad, 11 + pad)
+          .fillTriangle(base - 8 - pad, bottom - 3, base + 8 + pad, bottom - 3,
+            tailX, bottom + 14 + pad * 2);
+      }
+      this.label.setPosition(x + 10, y + 6);
+      return;
+    }
     const g = this.g;
     const w = this.w, h = this.h;
     const ink = GS.hex(GS.PAL.ink);
@@ -64,14 +82,17 @@ GS.Bubble = class Bubble {
       const ch = this.full[now - 1];
       if (ch && ch !== ' ' && now % 2 === 0) GS.Synth.blip(this.pitch);
     }
-    const hp = this.owner.headPoint ? this.owner.headPoint() : { x: 0, y: 0 };
+    // bubblePoint — где ставить пузырь, если не над головой (огромный босс): { x, y, tailX }.
+    const hp = this.owner.bubblePoint ? this.owner.bubblePoint() : this.owner.headPoint ? this.owner.headPoint() : { x: 0, y: 0 };
     const cam = this.scene.cameras.main;
     let x = Math.round(hp.x - this.w / 2);
-    x = GS.util.clamp(x, Math.round(cam.worldView.x) + 2, Math.round(cam.worldView.right) - this.w - 2);
-    let y = Math.round(hp.y - this.h - 6);
+    const margin = this.label ? 8 : 2;
+    x = GS.util.clamp(x, Math.round(cam.worldView.x) + margin, Math.round(cam.worldView.right) - this.w - margin);
+    let y = Math.round(hp.y - this.h - (this.label ? 22 : 6));
     y = Math.max(Math.round(cam.worldView.y) + 2, y);
-    this.draw(x, y, Math.round(hp.x - 2));
-    this.txt.setPosition(x + 4, y + 3);
+    this.draw(x, y, Math.round(hp.tailX ?? hp.x - 2));
+    if (this.label) this.txt.setPosition(x + 10, y + 18);
+    else this.txt.setPosition(x + 4, y + 3);
     if (this.t > this.life || (this.owner.alive === false && this.t > 0.6) || (this.owner.destroyed)) this.destroy();
   }
 
@@ -80,6 +101,7 @@ GS.Bubble = class Bubble {
     this.alive = false;
     this.g.destroy();
     this.txt.destroy();
+    if (this.label) this.label.destroy();
     if (this.owner.bubble === this) this.owner.bubble = null;
   }
 };

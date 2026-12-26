@@ -12,6 +12,68 @@ GS.Music = (() => {
   let t0 = 0, fb = null;
   const nowFb = () => performance.now() / 1000;
 
+  // ——— Треки из mp3 (Suno) ———
+  // Играют обычным <audio> — так работает и с file://. Громкость считаем сами (настройка музыки и mute),
+  // через WebAudio не пускаем: с file:// браузер отдал бы тишину (CORS). Нет файла — играет синтез.
+  // Какой вариант звучит, выбирает настройка (settings[setting]); вариант без src — старый синтез.
+  const FILES = {
+    theme: { setting: 'menuTheme', def: 'v2', vol: 0.55, variants: [
+      { id: 'v2', name: 'КАВЕР 2', src: 'media/music/theme_v2.mp3' },
+      { id: 'v1', name: 'КАВЕР 1', src: 'media/music/theme_v1.mp3' },
+      { id: 'old', name: 'СТАРАЯ' },
+    ] },
+  };
+  let fileAudio = null, fileName = null, fileDuck = 1, fileFade = null;
+  const broken = {};
+  function fileVariant(name) {
+    const F = FILES[name];
+    if (!F) return null;
+    const id = GS.Save.data.settings[F.setting] || F.def;
+    return F.variants.find((v) => v.id === id) || F.variants[0];
+  }
+  function fileSrc(name) {
+    const v = fileVariant(name);
+    return v && v.src && !broken[v.src] ? v.src : null;
+  }
+  function fileVol() {
+    const F = FILES[fileName];
+    if (!F || (GS.Synth && GS.Synth.muted)) return 0;
+    return GS.util.clamp(GS.Save.data.settings.music * 0.5 * (F.vol ?? 1) * fileDuck, 0, 1);
+  }
+  function syncVolume() { if (fileAudio && !fileFade) fileAudio.volume = fileVol(); }
+  function stopFile(fade = 0) {
+    if (fileFade) { clearInterval(fileFade.id); fileFade.a.pause(); fileFade = null; }
+    const a = fileAudio;
+    fileAudio = null; fileName = null; fileDuck = 1;
+    if (!a) return;
+    if (!fade) { a.pause(); return; }
+    const v0 = a.volume, t0f = performance.now();
+    const id = setInterval(() => {
+      const k = (performance.now() - t0f) / (fade * 1000);
+      if (k >= 1) { clearInterval(id); a.pause(); if (fileFade && fileFade.id === id) fileFade = null; return; }
+      a.volume = v0 * (1 - k);
+    }, 30);
+    fileFade = { id, a };
+  }
+  function startFile(name) {
+    stopFile();
+    const src = fileSrc(name);
+    const a = new Audio(src);
+    a.loop = true;
+    fileAudio = a; fileName = name;
+    a.volume = fileVol();
+    // Файл не загрузился — помечаем и играем синтез.
+    a.onerror = () => {
+      broken[src] = true;
+      if (fileAudio !== a) return;
+      fileAudio = null; fileName = null;
+      if (ctx && wanted === name) start(name);
+    };
+    // До первого нажатия браузер не даёт играть — повторим в onUnlock.
+    const p = a.play();
+    if (p && p.catch) p.catch(() => {});
+  }
+
   const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
   function midi(tok) {
     const m = /^([A-G])(#|b)?(\d)$/.exec(tok);
@@ -38,6 +100,7 @@ GS.Music = (() => {
     const d = noiseBuf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     // Звук разблокировали посреди трека — продолжаем с того же шага запасных часов, сетка не сбивается.
+    if (wanted && fileSrc(wanted)) { if (fileAudio && fileName === wanted) { const p = fileAudio.play(); if (p && p.catch) p.catch(() => {}); } else startFile(wanted); return; }
     if (wanted) start(wanted, fb && fb.name === wanted ? Math.max(0, Math.ceil(clock().step)) : 0);
   }
 
@@ -316,7 +379,7 @@ GS.Music = (() => {
           'B6 - - . A6 . G6 . D6 - - . G6 . . .',
           'A6 - - . G6 . F#6 . E6 . D6 . E6 . F#6 .',
           'G6 - - - - - - - . . . . . . . .'] },
-        { wave: 'p12', vol: 0.028, gate: 0.5, bars: [
+        { wave: 'p12', vol: 0.028, gate: 0.5, part: 'rhythm', bars: [
           'G3 . G3 . D3 . G3 . G3 . G3 . D3 . G4 .',
           'D3 . D3 . A3 . D3 . D3 . D3 . A3 . D4 .',
           'E3 . E3 . B3 . E3 . E3 . E3 . B3 . E4 .',
@@ -333,7 +396,7 @@ GS.Music = (() => {
           'G3 . G3 . D3 . G3 . G3 . G3 . D3 . G4 .',
           'D3 . D3 . A3 . D3 . D3 . D3 . A3 . D4 .',
           'D3 . D3 . A3 . D3 . D3 . D3 . A3 . D4 .'] },
-        { wave: 'triangle', vol: 0.24, gate: 0.55, bars: [
+        { wave: 'triangle', vol: 0.24, gate: 0.55, part: 'bass', bars: [
           'G2 . G2 . G2 . G3 . G2 . G2 . G2 . D2 .',
           'D2 . D2 . D2 . D3 . D2 . D2 . D2 . A2 .',
           'E2 . E2 . E2 . E3 . E2 . E2 . E2 . B2 .',
@@ -969,11 +1032,12 @@ GS.Music = (() => {
   }
 
   // Ноты канала с chart: true за один проход трека: { step, len, midi } — для нотной дорожки ритм-игры.
-  function chart(name) {
+  // Ноты партии для гитар-дуэли: part 'lead' — мелодия (канал chart), иначе канал с тем же part ('bass', 'rhythm').
+  function chart(name, part = 'lead') {
     const T = TRACKS[name];
     if (!T) return [];
     prep(T);
-    const ch = T.channels.find((c) => c.chart);
+    const ch = T.channels.find((c) => (part === 'lead' ? c.chart : c.part === part));
     if (!ch) return [];
     const out = [];
     for (let b = 0; b < T.bars; b++) {
@@ -1026,13 +1090,33 @@ GS.Music = (() => {
     get tracks() { return Object.keys(TRACKS); },
     // restart — начать заново даже тот же трек; fromStep — с какого шага (продолжить после паузы).
     play(name, { restart = false, fromStep = 0 } = {}) {
+      if (fileSrc(name)) {
+        if (!restart && wanted === name && fileName === name) return;
+        wanted = name; fb = null;
+        if (ctx) stopNow();
+        startFile(name);
+        return;
+      }
       if (!restart && wanted === name && (current === name || (!ctx && fb && fb.name === name))) return;
+      stopFile();
       wanted = name;
       if (ctx) start(name, fromStep);
       else if (TRACKS[name]) fb = { name, t0: nowFb() + 0.06 - fromStep * (60 / TRACKS[name].bpm / 4) };
     },
-    stop(fade = 0.4) { wanted = null; fb = null; if (ctx) stopNow(fade); },
-    get current() { return current; },
-    duck(on) { if (trackGain && ctx) trackGain.gain.setTargetAtTime(on ? 0.25 : (TRACKS[current] ? TRACKS[current].vol : 1), ctx.currentTime, 0.1); },
+    stop(fade = 0.4) { wanted = null; fb = null; stopFile(fade); if (ctx) stopNow(fade); },
+    get current() { return current || fileName; },
+    syncVolume,
+    // Варианты трека для настроек: [{ id, name }], текущий id; setVariant — сменить и сразу переиграть, если он звучит.
+    variants(name) { const F = FILES[name]; return F ? F.variants.map(({ id, name: n }) => ({ id, name: n })) : []; },
+    variant(name) { const v = fileVariant(name); return v ? v.id : null; },
+    setVariant(name, id) {
+      const F = FILES[name];
+      if (!F) return;
+      GS.Save.data.settings[F.setting] = id;
+      GS.Save.write();
+      if (wanted === name) this.play(name, { restart: true });
+    },
+    duck(on) {
+      if (fileAudio) { fileDuck = on ? 0.3 : 1; syncVolume(); return; } if (trackGain && ctx) trackGain.gain.setTargetAtTime(on ? 0.25 : (TRACKS[current] ? TRACKS[current].vol : 1), ctx.currentTime, 0.1); },
   };
 })();

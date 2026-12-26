@@ -8,6 +8,7 @@ GS.Stickers = class Stickers {
     this.cool = {};
     this.recent = [];
     this.side = 1;
+    this.since = 99; // секунд с последнего стикера
   }
 
   show(event, { force = false } = {}) {
@@ -16,13 +17,15 @@ GS.Stickers = class Stickers {
     const caps = GS.STICKER_CAPS || {};
     if (pool.some((k) => caps[k])) pool = pool.filter((k) => caps[k]);
     if (!pool.length) return;
-    if (!force && this.cool[event] > 0) return;
+    // Стикер — для особых моментов: обычные события (комбо, урон, пицца…) не чаще раза в QUIET секунд
+    // и одно и то же событие не чаще раза в EVENT_COOL. Важные (force) показываются всегда.
+    if (!force && (this.cool[event] > 0 || this.since < Stickers.QUIET || this.current || this.queue.length)) return;
     if (this.queue.length >= 2) return;
     const fresh = pool.filter((k) => !this.recent.includes(k));
     const key = GS.util.pick(fresh.length ? fresh : pool);
     this.recent.push(key);
     if (this.recent.length > 8) this.recent.shift();
-    this.cool[event] = force ? 0 : 7;
+    this.cool[event] = force ? 0 : Stickers.EVENT_COOL;
     this.queue.push(key);
   }
 
@@ -42,8 +45,14 @@ GS.Stickers = class Stickers {
   }
 
   update(dt) {
+    // Крупный стикер не должен перекрывать пасть и траекторию куба.
+    const boss = GS.level && GS.level.boss;
+    const cinematic = boss instanceof GS.Max2 && (boss.transforming || !['idle','stun','recover','sleep','dead'].includes(boss.state));
+    if (this.current) this.current.setVisible(!cinematic);
+    if (cinematic) return;
     for (const k in this.cool) this.cool[k] -= dt;
     this.gap -= dt;
+    if (!this.current) this.since += dt;
     if (this.current || this.gap > 0 || !this.queue.length) return;
     const key = this.queue.shift();
     const img = this.make(key);
@@ -56,6 +65,7 @@ GS.Stickers = class Stickers {
     const ty = GS.H - 14 - h + h / 2;
     img.setPosition(right ? GS.W + w : -w, ty).setAngle(right ? 12 : -12);
     this.current = img;
+    this.since = 0;
     GS.Synth.sticker();
     this.scene.tweens.add({ targets: img, x: tx, angle: 0, duration: 260, ease: 'Cubic.out' });
     // «Пружинка» — подскок на целые пиксели, без сплющивания.
@@ -67,3 +77,5 @@ GS.Stickers = class Stickers {
     });
   }
 };
+GS.Stickers.QUIET = 14;
+GS.Stickers.EVENT_COOL = 30;
