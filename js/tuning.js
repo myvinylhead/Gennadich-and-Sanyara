@@ -32,7 +32,8 @@ GS.TUNING = {
     },
     sanyara: {
       name: 'САНЯРА', role: 'ВЕБ-ДИЗАЙНЕР', color: '#b08cff',
-      shot: { speed: 360, interval: 0.2, damage: 1.5, life: 0.8, kind: 'pixel', chargeTime: 1.0, chargeDamage: 6 },
+      // «Палитра»: скорострельные лучи из двух стволов, цвета по кругу (фиолетовый → зелёный → жёлтый).
+      shot: { speed: 400, interval: 0.11, damage: 1.1, life: 0.7, kind: 'hue' },
       special: { kind: 'grid', cooldown: 0.25, life: 2.6, bounce: 250 },
     },
     yurich: {
@@ -131,6 +132,13 @@ GS.TUNING = {
     hp: 180,
     coopMul: 1.5,
   },
+
+  // Финальный Опоссум-Макс: фазы по доле здоровья, пауза между атаками по фазам, раз в сколько секунд перестройка арены.
+  // Мама-опоссум с выводком (js/entities/MamaOpossum.js): броня, пока на спине детёныши; «притворяется мёртвой» — крит.
+  mama: { hp: 420, coopMul: 1.45, phases: [0.66, 0.33], armor: 0.12, playDeadMul: 2.4, playDead: [5, 4.5, 4], babies: [3, 4, 5],
+    babyHp: 5, runnerHp: 4, stun: 2.2, runSpeed: [55, 65, 80], babyFire: [2.2, 1.8, 1.4], babyShotSpeed: 110, every: [1.2, 1.0, 0.85],
+    chargeSpeed: 230, waveSpeed: 160, wakeR: 70, hangLen: 160, hangAmp: 0.9, hangPeriod: 3.2, hangTime: 6.4 },
+  opossumMax: { hp: 620, coopMul: 1.4, phases: [0.75, 0.5, 0.25], every: [2.0, 1.8, 1.6, 1.3], rebuild: [0, 22, 16, 15], rebuildWarn: 2.4, waveSpeed: 150 },
 
   mech: {
     time: 20,
