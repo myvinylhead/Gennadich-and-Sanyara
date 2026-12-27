@@ -61,10 +61,25 @@ GS.Music = (() => {
     }, 30);
     fileFade = { id, a };
   }
+  // На iPhone разрешение на воспроизведение привязано к конкретному audio.
+  // Подготавливаем его в момент касания, до отложенного перехода в меню.
+  let prepared = null;
+  function prepareMenu() {
+    if (prepared || fileAudio || GS.Synth.muted || !GS.game.scene.isActive('Intro')) return;
+    const src = fileSrc('theme');
+    if (!src) return;
+    prepared = new Audio(src);
+    prepared.play().catch(() => {});
+    prepared.pause();
+  }
+  function retryFile() {
+    if (fileAudio?.paused && !GS.Synth.muted) fileAudio.play().catch(() => {});
+  }
   function startFile(name) {
     stopFile();
     const src = fileSrc(name);
-    const a = new Audio(src);
+    const a = prepared?.getAttribute('src') === src ? prepared : new Audio(src);
+    prepared = null;
     a.loop = true;
     fileAudio = a; fileName = name;
     syncVolume();
@@ -1089,7 +1104,7 @@ GS.Music = (() => {
   }
 
   return {
-    onUnlock,
+    onUnlock, prepareMenu, retryFile,
     clock,
     chart,
     render,

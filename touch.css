@@ -2,11 +2,11 @@
 #pad {
   position:fixed; z-index:12; pointer-events:none; touch-action:none;
   inset:max(5px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(9px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
-  --u:clamp(44px,14vmin,76px); --step:calc(var(--u) + 7px);
+
 }
 #pad button {
   position:absolute; pointer-events:auto; touch-action:none; padding:0; border:2px solid currentColor;
-  background:#100c2bbd;color:#d4cbff; font:bold 12px system-ui; border-radius:15px;
+  background:#100c2bbd;color:#d4cbff;
   min-width:var(--u);height:var(--u);bottom:0; box-shadow:inset 0 -4px #0005;
   -webkit-tap-highlight-color:transparent;
 }
@@ -19,7 +19,7 @@
 #pad .special {right:0;bottom:var(--step);color:#ffcb5b}
 #pad .super {right:calc(var(--u)*1.34);bottom:var(--step);color:#ff8dac}
 #pad.Shmup .super,#pad.Shmup .special {bottom:0}
-#pad .pause,#pad .full {right:0;top:0;min-width:44px;height:44px;font-size:21px}
+#pad .pause {right:0;top:0;min-width:44px;height:44px;font-size:21px}
 #pad .left {left:0}
 #pad .right {left:calc(var(--step)*2)}
 #pad .up {left:var(--step);bottom:var(--step)}
@@ -35,12 +35,91 @@
 #pad .lane1 {left:var(--step);color:#d070ff}
 #pad .lane2 {right:calc(var(--step)*2.4);color:#8cf2ff}
 #pad .lane3 {right:calc(var(--step)*1.4);color:#ffda4a}
-@media (orientation:portrait) {
-  .mobile body:after {content:'↻  Поверни телефон для игры';position:fixed;top:12%;width:100%;text-align:center;color:#c7ff70;font:bold 16px system-ui;pointer-events:none}
-  #pad.Rhythm .super {bottom:var(--step)}
-}
 .mobile #game {position:fixed;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);width:auto;height:auto}
 #pad .track {position:fixed;top:17%;height:79%;min-width:0;border:none;background:transparent;box-shadow:none}
 #pad .flight {inset:0;width:100%;height:100%;background:transparent;box-shadow:none;border:none}
 #pad :is(.pause,.super,.special,.stick) {z-index:1}
 #pad button[class^=lane] {z-index:1}
+
+html.mobile { touch-action:none; overscroll-behavior:none; -webkit-text-size-adjust:100% }
+.mobile body {
+  position:fixed; top:0; left:0; width:100%; transform-origin:0 0;
+  transform:translate(0,0);
+}
+.mobile #game { overflow:hidden }
+.mobile body > video { width:100% !important; height:100% !important }
+.mobile #sound, #fullscreen { touch-action:none }
+#fullscreen {
+  position:fixed; z-index:30; top:calc(env(safe-area-inset-top) + 14px);
+  right:calc(env(safe-area-inset-right) + 70px);
+  width:44px; height:44px; padding:8px; border:2px solid #b08cff;
+  color:white; background:#241849; box-shadow:0 0 0 2px #08051a;
+  -webkit-tap-highlight-color:transparent;
+}
+#fullscreen svg { display:block; pointer-events:none }
+#fullscreen:active { color:#beff65 }
+@media (orientation:landscape) { body:has(#pad .pause) #fullscreen { right:calc(env(safe-area-inset-right) + 124px) } }
+
+#screenHint {
+  position:fixed; z-index:31; top:calc(env(safe-area-inset-top) + 68px);
+  right:calc(env(safe-area-inset-right) + 12px); max-width:min(310px,75%);
+  background:#160e35; border:2px solid #b08cff; border-radius:14px;
+  padding:12px 16px; color:white; font:600 15px/1.4 system-ui;
+}
+.mobile body {
+  --u:clamp(48px,14vmin,76px); --step:calc(var(--u) + 7px);
+  --bottom:max(9px,env(safe-area-inset-bottom));
+  --corner:polygon(0 8px,4px 8px,4px 4px,8px 4px,8px 0,calc(100% - 8px) 0,calc(100% - 8px) 4px,calc(100% - 4px) 4px,calc(100% - 4px) 8px,100% 8px,100% calc(100% - 8px),calc(100% - 4px) calc(100% - 8px),calc(100% - 4px) calc(100% - 4px),calc(100% - 8px) calc(100% - 4px),calc(100% - 8px) 100%,8px 100%,8px calc(100% - 4px),4px calc(100% - 4px),4px calc(100% - 8px),0 calc(100% - 8px));
+}
+#pad button:not(.flight,.track,.stick,.Story .next), #fullscreen {
+  display:flex; flex-direction:column; align-items:center; justify-content:center;
+  gap:4px; padding:2px 6px 5px; background:currentColor; border:0;
+  border-radius:0; clip-path:var(--corner); box-shadow:none; isolation:isolate;
+}
+#fullscreen[hidden] {display:none}
+#pad button:not(.flight,.track,.stick,.Story .next)::before, #fullscreen::before {
+  content:""; position:absolute; inset:3px; z-index:-1; clip-path:var(--corner);
+  background:linear-gradient(#3a2370,#1d1445 60%); box-shadow:inset 0 3px #ffffff38,inset 0 -4px #08051a;
+}
+#pad button.on::before, #fullscreen:active::before { background:#5634a3; box-shadow:inset 0 4px #140c1e }
+#pad button.on:not(.track,.flight) {transform:translateY(2px)}
+#pad svg, #rotateHint svg, #fullscreen svg {shape-rendering:crispEdges;pointer-events:none;filter:drop-shadow(0 2px #08051a)}
+#pad .symbol {width:calc(var(--u)*.46);height:calc(var(--u)*.46)}
+#pad .letters {max-width:100%;height:auto;max-height:14px}
+#pad :is(.super,.special,.jump,.shoot) .letters {width:84%}
+#pad :is(.super,.special,.jump,.shoot) {width:calc(var(--u)*1.28)}
+#pad :is(.back,.resume,.skip,.next,.exit) {padding-inline:12px}
+#pad .pause {right:62px;top:9px}
+#pad .pause .symbol {width:22px;height:22px}
+#pad .skip {right:124px;top:9px}
+#pad.Story .skip {z-index:2}
+#pad .stick {background:#100c2b99;box-shadow:inset 0 0 0 4px #140c1e,inset 0 0 0 6px #b08cff66}
+#pad .stick i {border:none;clip-path:var(--corner);background:#b08cff;box-shadow:inset 0 4px #e2e4ff,inset 0 -6px #5634a3}
+#fullscreen {color:#b08cff}
+#fullscreen svg {width:30px}
+#rotateHint {display:none}
+@media (orientation:portrait) {
+  .mobile body {--u:clamp(44px,min(15vw,8.5dvh),76px); --row:calc(var(--bottom) + var(--u)*2.22 + 16px)}
+  .mobile #game {
+    inset:50% 0 auto; transform:translateY(-50%); height:56.25vw;
+    max-height:calc(100% - 2 * var(--row) - 100px);
+    min-height:28dvh;
+  }
+  .mobile body > video {top:50% !important;transform:translateY(-50%);height:56.25vw !important}
+  .mobile body > video + div {bottom:calc(50% - 28.125vw + 10px) !important}
+  #pad .pause {min-width:44px}
+  #pad .lane2 {right:var(--step)}
+  #pad .lane3 {right:0}
+  .mobile #game > canvas:not(.scenery) {max-width:100%;max-height:100%}
+  .mobile #rotateHint {
+    display:flex; position:fixed; z-index:11; top:max(10%,env(safe-area-inset-top));
+    width:100%; color:#b4ff5a; justify-content:center; pointer-events:none;
+  }
+  #rotateHint svg {max-width:88%;height:auto}
+  .mobile #sound, .mobile #fullscreen {top:auto;bottom:var(--row);width:44px;height:44px;right:10px}
+  .mobile #fullscreen {right:62px}
+  #pad :is(.back,.resume,.pause,.skip) {top:auto;bottom:calc(var(--row) - var(--bottom));left:0;right:auto;height:44px}
+  #pad.Rhythm .super {bottom:var(--step)}
+  #screenHint {top:auto;bottom:calc(var(--row) + 50px)}
+  #pad .track {top:calc(50% - 28vw);height:56vw}
+}

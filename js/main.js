@@ -4,7 +4,7 @@
     const w = innerWidth, h = innerHeight;
     if (GS.Touch) {
       const host=document.getElementById('game');
-      return Math.min(host.clientWidth/GS.W,host.clientHeight/GS.H);
+      return Math.min((host.clientWidth || w)/GS.W,(host.clientHeight || h)/GS.H);
     }
     const fit = Math.min(w / GS.W, h / GS.H);
     if (!GS.Save.data.settings.crisp) return Math.max(0.5, fit);
@@ -97,7 +97,44 @@
     };
   }
 
-  window.addEventListener('resize', GS.applyZoom);
+  if (GS.Touch) {
+    // Safari может восстановить приближённую вкладку. Вписываем весь интерфейс
+    // в видимую часть страницы, сохраняя физический размер кнопок.
+    const viewport = window.visualViewport;
+    const host = document.getElementById('game');
+    let frame;
+    function fit() {
+      if (viewport && viewport.width && viewport.height) {
+        const { width, height, scale, offsetLeft, offsetTop } = viewport;
+        Object.assign(document.body.style, {
+          width: Math.round(width * scale) + 'px', height: Math.round(height * scale) + 'px',
+          transform: 'translate(' + offsetLeft + 'px,' + offsetTop + 'px) scale(' + 1/scale + ')'
+        });
+      }
+      GS.applyZoom();
+      GS.game.scale.updateBounds();
+    }
+    function scheduleFit() {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    }
+    viewport?.addEventListener('resize', scheduleFit);
+    viewport?.addEventListener('scroll', scheduleFit);
+    for (const event of ['resize','pageshow','orientationchange','webkitfullscreenchange'])
+      window.addEventListener(event, scheduleFit);
+    document.addEventListener('visibilitychange', scheduleFit);
+    new ResizeObserver(() => { GS.Touch.resize(); scheduleFit(); }).observe(host);
+    scheduleFit();
+    for (const event of ['gesturestart','gesturechange','dblclick'])
+      document.addEventListener(event, e => e.preventDefault(), { passive:false });
+    document.addEventListener('touchend', e => {
+      if (e.target.closest('#pad') && e.cancelable) e.preventDefault();
+      if (e.target.closest('#fullscreen,#sound')) return;
+      GS.Synth.unlock();
+      GS.Music.prepareMenu();
+    }, { capture:true, passive:false });
+    window.addEventListener('pointerup', e => { if (!e.target.closest('#fullscreen,#sound')) GS.Synth.unlock(); }, true);
+  } else window.addEventListener('resize', GS.applyZoom);
   document.addEventListener('fullscreenchange', () => setTimeout(GS.applyZoom, 50));
   // Звук разрешён только после жеста пользователя.
   const unlock = () => GS.Synth && GS.Synth.unlock();

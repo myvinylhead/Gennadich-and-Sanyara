@@ -11,7 +11,8 @@ GS.Synth = (() => {
 
   function unlock() {
     if (ctx) {
-      if (ctx.state === 'suspended') ctx.resume();
+      if (ctx.state === 'suspended' || ctx.state === 'interrupted') ctx.resume().catch(() => {});
+      GS.Music?.retryFile();
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;

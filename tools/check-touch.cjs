@@ -10,6 +10,7 @@ function element(){
     getBoundingClientRect:()=>({left:0,top:0,width:100,height:100})};
 }
 global.document={createElement:element,body:element(),documentElement:element(),addEventListener:window.addEventListener};
+document.body.offsetWidth=100;
 global.GS={W:640,QUERY:{touch:'1'},Synth:{unlock(){}}};
 require('../js/touch.js');require('../js/input.js');
 const root=document.body.children[0];

@@ -434,8 +434,9 @@ GS.extendScenery = (scene, stars = null) => {
   }
   function resize() {
     const rect = scene.game.canvas.getBoundingClientRect();
-    const sx = rect.width / W, sy = rect.height / H;
-    if (!sx || !sy) return;
+    const ratio = GS.Touch ? host.clientWidth / host.getBoundingClientRect().width : 1;
+    const sx = rect.width * ratio / W, sy = rect.height * ratio / H;
+    if (!Number.isFinite(sx + sy) || !sx || !sy) return;
     x = Math.max(0, Math.ceil((host.clientWidth / sx - W) / 2));
     y = Math.max(0, Math.ceil((host.clientHeight / sy - H) / 2));
     layer.width = W + 2 * x;
