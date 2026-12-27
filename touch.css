@@ -220,3 +220,8 @@ html.mobile { touch-action:none; overscroll-behavior:none; -webkit-text-size-adj
   width:78%; max-height:12px;
 }
 #pad :is(.jump,.super) {right:calc(var(--u)*1.45)}
+
+/* В космосе стрельба включается отдельной кнопкой; полёт остаётся под ней. */
+#pad.Shmup .shoot {right:0;bottom:0;z-index:1}
+#pad.Shmup .special {right:0;bottom:var(--step)}
+#pad.Shmup .super {right:calc(var(--u)*1.45);bottom:0}

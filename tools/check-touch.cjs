@@ -42,7 +42,9 @@ down('pause',6).up();c.update();assert(c.sys.pause);
 const pause=start('Pause');down('resume',7).up();pause.update();assert(pause.sys.pause);
 pause.scene.close();c.update();assert.deepEqual(c.read(0),c.blank());
 down('jump',8);events.blur();c.update();assert(!c.read(0).jumpHeld);
-const ship=start('Shmup');assert(ship.read(0).shootHeld);
+const ship=start('Shmup');assert(!ship.read(0).shootHeld);
+const shipFire=down('shoot',17);ship.update();assert(ship.read(0).shootHeld);
+shipFire.up();ship.update();assert(!ship.read(0).shootHeld);
 down('stick',9,0,50);ship.update();assert(ship.read(0).left);
 const drag=down('flight',16,40,40);drag.move(50,35);ship.update();
 assert.deepEqual(ship.read(0).flight,{x:384,y:218});drag.up();
@@ -54,4 +56,4 @@ down('track',15);assert(song.scene.held[0]);song.scene.close();assert(!song.scen
 for(const [scene,key,sys] of [['Title','down','down'],['Select','right','right'],['Select','ok','confirm'],['Story','next','confirm'],['Story','skip','back'],['Results','next','confirm'],['Ending','exit','back']]){
   const ctrl=start(scene);down(key,22).up();ctrl.update();assert(ctrl.sys[sys]);ctrl.update();assert(!ctrl.sys[sys]);
 }
-console.log('OK: touchscreen, five pointers, cancel, pause, autofire, lanes, menus, comic');
+console.log('OK: touchscreen, five pointers, cancel, pause, manual shmup fire, lanes, menus, comic');

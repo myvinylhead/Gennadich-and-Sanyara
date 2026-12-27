@@ -80,7 +80,7 @@ GS.Touch = (() => {
     let ids;
     switch(mode) {
       case 'Level': ids=['stick','shoot','jump','special','super','pause']; break;
-      case 'Shmup': ids=['flight','stick','special','super','pause']; break;
+      case 'Shmup': ids=['flight','stick','shoot','special','super','pause']; break;
       case 'Rhythm':
         for(let l=0;l<4;l++) button('lane'+l,l);
         ids=['super','pause']; break;
@@ -120,7 +120,6 @@ GS.Touch = (() => {
     }
     for (const k of taps) input[k]=true;
     taps.clear();
-    if (mode==='Shmup') input.shoot=true;
     return input;
   }
   function attach(sc) {
