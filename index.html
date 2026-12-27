@@ -58,9 +58,46 @@
     #sound:active { transform: translateY(2px); }
     .mobile #sound { --gap: 12px; }
   </style>
-  <link rel="stylesheet" href="touch.css?v=mobile26">
+  <style>
+    #loading {
+      position:fixed; inset:0; z-index:100; background:radial-gradient(#241849,#07051a 75%);
+      display:grid; place-content:center; justify-items:center; gap:16px;
+      color:#e2e4ff; font:bold 15px monospace; letter-spacing:2px;
+      opacity:0; animation:appear .12s .45s forwards;
+    }
+    #loading i {width:180px;height:12px;border:3px solid #b08cff;padding:3px;background:#100c2b}
+    #loading i::before {content:"";display:block;width:36px;height:100%;background:#b4ff5a;
+      box-shadow:inset 0 -3px #4fe03c;animation:travel .9s steps(12) infinite alternate}
+    #loading button {font:inherit;background:#241849;color:#b4ff5a;border:2px solid #b08cff;padding:12px}
+    @keyframes appear {to{opacity:1}}
+    @keyframes travel {to{transform:translateX(144px)}}
+    @media(prefers-reduced-motion:reduce){#loading i::before{animation:none;width:100%}}
+  </style>
 </head>
 <body>
+  <div id="loading" role="status">
+    <span>ЗАГРУЗКА ИГРЫ</span><i aria-hidden="true"></i>
+    <button hidden onclick="location.reload()">ПОВТОРИТЬ</button>
+  </div>
+  <script>
+    (() => {
+      const loader = document.getElementById('loading');
+      const fail = () => {
+        loader.querySelector('span').textContent = 'ОШИБКА ЗАГРУЗКИ';
+        loader.querySelector('i').hidden = true;
+        loader.querySelector('button').hidden = false;
+      };
+      const onError = e => { if (e.target instanceof HTMLScriptElement || e.target instanceof HTMLLinkElement && e.target.rel === 'stylesheet') fail(); };
+      window.addEventListener('error', onError, true);
+      const timeout = setTimeout(() => { loader.querySelector('button').hidden = false; }, 30000);
+      window.addEventListener('game-ready', () => {
+        clearTimeout(timeout);
+        window.removeEventListener('error', onError, true);
+        if (!loader.querySelector('i').hidden) loader.remove();
+      }, {once:true});
+    })();
+  </script>
+  <link rel="stylesheet" href="touch.css?v=mobile27">
   <div id="game"></div>
   <div id="rotateHint" aria-label="Поверни телефон для игры"></div>
   <button type="button" id="fullscreen" aria-label="На весь экран" hidden>
@@ -113,10 +150,10 @@
   <script src="js/rig/enemyRigs.js"></script>
   <script src="js/fx/fx.js"></script>
   <script src="js/fx/bubbles.js"></script>
-  <script src="js/fx/stickers.js?v=panorama1"></script>
+  <script src="js/fx/stickers.js?v=mobile27"></script>
   <script src="js/entities/Projectiles.js"></script>
   <script src="js/entities/Player.js"></script>
-  <script src="js/entities/Pickups.js?v=cp3"></script>
+  <script src="js/entities/Pickups.js?v=pickup28"></script>
   <script src="js/entities/enemies.js"></script>
   <script src="js/entities/Opossum.js"></script>
   <script src="js/entities/MaxArena.js"></script>
@@ -129,7 +166,7 @@
   <script src="js/entities/Pizza.js"></script>
   <script src="js/entities/Church.js"></script>
   <script src="js/level/parse.js"></script>
-  <script src="js/level/level1.js"></script>
+  <script src="js/level/level1.js?v=mobile27"></script>
   <script src="js/level/level2.js"></script>
   <script src="js/level/cdn.js"></script>
   <script src="js/level/suno.js"></script>
@@ -139,7 +176,7 @@
   <script src="js/level/churchboss.js"></script>
   <script src="js/level/boss.js"></script>
   <script src="js/level/space.js"></script>
-  <script src="js/scenes/BootScene.js"></script>
+  <script src="js/scenes/BootScene.js?v=mobile27"></script>
   <script src="js/scenes/FxLabScene.js"></script>
   <script src="js/scenes/RigLabMoves.js"></script>
   <script src="js/scenes/RigLabScene.js"></script>
@@ -147,7 +184,7 @@
   <script src="js/scenes/SelectScene.js?v=cats3of8"></script>
   <script src="js/scenes/StoryScene.js?v=sound1"></script>
   <script src="js/scenes/IntroScene.js"></script>
-  <script src="js/scenes/LevelScene.js?v=cp2"></script>
+  <script src="js/scenes/LevelScene.js?v=pickup28"></script>
   <script src="js/scenes/ShmupScene.js?v=cats3of8"></script>
   <script src="js/scenes/RhythmScene.js"></script>
   <script src="js/scenes/HudScene.js?v=cats3of8"></script>

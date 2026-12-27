@@ -44,18 +44,53 @@ GS.Stickers = class Stickers {
     return box;
   }
 
+  mobilePosition(img) {
+    const canvas = this.scene.game.canvas.getBoundingClientRect();
+    const camera = this.scene.cameras.main;
+    const px = canvas.height / GS.H;
+    if (!px) return;
+    let bottom = GS.H - 12, top = 12;
+    // В портретной раскладке кнопки за пределами кадра не занимают место.
+    for (const el of document.querySelectorAll('#pad .shoot,#pad .special,#pad .super,#pad .ok,#pad .exit,#pad .next:not(.Story .next),#pad .lane3')) {
+      const r = el.getBoundingClientRect();
+      if (r.height) bottom = Math.min(bottom, (r.top - canvas.top) / px - 14);
+    }
+    for (const el of document.querySelectorAll('#sound,#fullscreen,#pad .pause')) {
+      const r = el.getBoundingClientRect();
+      if (r.height && r.top < canvas.top + canvas.height / 2) top = Math.max(top, (r.bottom - canvas.top) / px + 12);
+    }
+    const scale = Math.min(1, Math.max(0, bottom - top) / img.height, camera.width * .28 / img.width);
+    img.setScale(scale);
+    const edge = camera.width - (camera.width - GS.W) / 2;
+    img.setPosition(Math.round(edge - 12 - img.displayWidth / 2 + this.motion.slide * (img.displayWidth * 1.5 + 12)),
+      Math.round(bottom - img.displayHeight / 2 - this.motion.bounce));
+  }
+
   update(dt) {
     // Крупный стикер не должен перекрывать пасть и траекторию куба.
     const boss = GS.level && GS.level.boss;
     const cinematic = boss instanceof GS.Max2 && (boss.transforming || !['idle','stun','recover','sleep','dead'].includes(boss.state));
     if (this.current) this.current.setVisible(!cinematic);
     if (cinematic) return;
+    if (this.current && this.motion) this.mobilePosition(this.current);
     for (const k in this.cool) this.cool[k] -= dt;
     this.gap -= dt;
     if (!this.current) this.since += dt;
     if (this.current || this.gap > 0 || !this.queue.length) return;
     const key = this.queue.shift();
     const img = this.make(key);
+    if (GS.Touch) {
+      this.current = img;
+      this.since = 0;
+      const motion = this.motion = { slide:1, bounce:0 };
+      this.mobilePosition(img);
+      GS.Synth.sticker();
+      this.scene.tweens.add({ targets:motion, slide:0, duration:260, ease:'Cubic.out' });
+      this.scene.tweens.add({ targets:motion, bounce:4, yoyo:true, duration:110, delay:260, ease:'Quad.out' });
+      this.scene.tweens.add({ targets:motion, slide:1, delay:2300, duration:260, ease:'Cubic.in',
+        onComplete: () => { img.destroy(); this.current = this.motion = null; this.gap = 0.6; } });
+      return;
+    }
     const right = this.side > 0;
     this.side *= -1;
     // В покое — ровно (угол 0, масштаб 1, левый верхний угол на целом пикселе): поворот и нецелый масштаб

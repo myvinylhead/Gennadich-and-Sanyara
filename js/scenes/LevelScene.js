@@ -117,8 +117,8 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     GS.PizzaArt.make(this);
     if (def.rhythm) { this.rhythm = new GS.RhythmDirector(this); this.objects.push(this.rhythm); }
     // Игроки и сущности из карты.
-    const preview = GS.QUERY.checkpoint === '1' && def.id === 'level1'
-      ? this.L.spawns.find(s => s.c === 'S') : null;
+    const preview = ['1','2'].includes(GS.QUERY.checkpoint) && def.id === 'level1'
+      ? this.L.spawns.filter(s => s.c === 'S')[Number(GS.QUERY.checkpoint) - 1] : null;
     const spawn = preview ? {x:preview.x-48,y:preview.y} : this.L.spawns.find((s) => s.c === '@') || { x: 40, y: this.worldH - 64 };
     this.checkpoint = { x: spawn.x, y: spawn.y };
     this.players = [];
@@ -733,7 +733,6 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
       !this.pickups.some(p => p.kind === 'pizza' && !p.taken && Math.abs(p.sprite.x-x)<48));
     if (!spots.length) return;
     const pizza = new GS.Pickup(this, 'pizza', GS.util.pick(spots), -16);
-    pizza.falling = true;
     this.pickups.push(pizza);
     this.pickupSprites.add(pizza.sprite);
     this.tweens.add({ targets: pizza, baseY: this.floorY-14, duration: 950, ease: 'Bounce.out' });

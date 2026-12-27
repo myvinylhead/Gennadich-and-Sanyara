@@ -41,6 +41,7 @@ GS.BootScene = class BootScene extends Phaser.Scene {
   }
 
   go(t0) {
+    this.events.once('shutdown', () => requestAnimationFrame(() => window.dispatchEvent(new Event('game-ready'))));
     if (GS.DEBUG) console.log(`[boot] textures in ${Math.round(performance.now() - t0)} ms`);
     const q = GS.QUERY;
     if (q.credits === '1') { this.scene.start('Ending'); return; }

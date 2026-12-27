@@ -6,6 +6,9 @@ GS.Pickup = class Pickup {
     this.kind = kind;
     this.sprite = scene.physics.add.image(x, y, tex).setDepth(25);
     this.sprite.body.setAllowGravity(false).setImmovable(true);
+    // Позицию задаёт update. Иначе Arcade в postUpdate повторно прибавляет
+    // дельту к спрайту и тот прыгает между двумя позициями через кадр.
+    this.sprite.body.moves = false;
     this.sprite.owner = this;
     this.baseY = y;
     this.t = Math.random() * 6;
@@ -39,9 +42,7 @@ GS.Pickup = class Pickup {
     }
     const bob = this.kind === 'artifact' ? 3 : 2;
     s.y = Math.round(this.baseY + Math.sin(this.t * 3) * bob);
-    // При падении не даём Arcade повторно прибавить смещение спрайта за кадр.
-    if (this.falling) s.body.reset(s.x, s.y);
-    else s.body.updateFromGameObject();
+    s.body.updateFromGameObject();
     if (this.glow) { this.glow.setPosition(s.x, s.y).setScale((this.kind === 'crystal' ? 0.6 : 1) + Math.sin(this.t * 4) * 0.08); }
     if (this.kind === 'artifact' && Math.random() < 0.08) this.scene.fx.burst(s.x + GS.util.rand(-8, 8), s.y + GS.util.rand(-8, 8), 1, ['v', 'g']);
     if (this.kind === 'cat' && Math.random() < 0.06) this.scene.fx.sparks(s.x + GS.util.rand(-7, 7), s.y + GS.util.rand(-8, 6), 1, 0xffd84a);

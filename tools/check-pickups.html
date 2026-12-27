@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Pickup motion regression</title>
+<pre id="result">Проверка…</pre>
+<script src="../vendor/phaser.min.js"></script>
+<script>window.GS = {};</script>
+<script src="../js/entities/Pickups.js"></script>
+<script>
+new Phaser.Game({
+  type: Phaser.CANVAS, width: 320, height: 180, audio: { noAudio: true },
+  physics: { default: 'arcade' },
+  scene: { create() {
+    const out = document.getElementById('result');
+    out.textContent = '';
+    for (const kind of ['pizza','crystal']) {
+      this.textures.createCanvas('item/'+kind,12,14);
+      if (!this.textures.exists('glow/violet')) this.textures.createCanvas('glow/violet',16,16);
+      for (const fps of [30,60,120]) {
+        const run = restoreOldMotion => {
+          const item = new GS.Pickup(this,kind,80,100);
+          item.t = 0;
+          const s = item.sprite, body = s.body;
+          if (restoreOldMotion) body.moves = true;
+          let error = 0;
+          for (let frame=0; frame<fps*4; frame++) {
+            const step = fps !== 120 || frame % 2 === 0;
+            body.preUpdate(step,1/60);
+            item.update(1/fps);
+            if (step) body.postUpdate();
+            const target = 100 + Math.round(2*Math.sin(item.t*3));
+            error = Math.max(error,Math.abs(s.y-target),Math.abs(body.center.y-target));
+          }
+          item.glow?.destroy();
+          s.destroy();
+          return error;
+        };
+        const before = run(true), after = run(false);
+        out.textContent += (before > 0 && after === 0 ? 'OK ' : 'FAIL ') + kind+' '+fps+' fps, max error: '+before+' → '+after+' px\n';
+      }
+    }
+  }}
+});
+</script>
