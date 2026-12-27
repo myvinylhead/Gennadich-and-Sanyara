@@ -383,7 +383,7 @@ GS.ArchbishopBoss = class ArchbishopBoss {
     this.W = B.w; this.H = B.h;
     this.homeX = x; this.homeY = y;
     this.x = x; this.y = y - 220;
-    this.maxHp = B.hp * (scene.players.length > 1 ? B.coopMul : 1);
+    this.maxHp = B.hp * (GS.Touch ? 0.88 : 1) * (scene.players.length > 1 ? B.coopMul : 1);
     this.hp = this.maxHp;
     this.alive = true;
     this.state = 'sleep';
@@ -447,6 +447,7 @@ GS.ArchbishopBoss = class ArchbishopBoss {
   }
 
   setState(s, t) { this.state = s; this.stateT = t; }
+  rest() { return GS.TUNING.archbishop.every[this.phase - 1] + (GS.Touch ? 0.3 : 0); }
 
   target() {
     const alive = this.scene.players.filter((p) => p.alive && !p.bubbleState);
@@ -525,7 +526,7 @@ GS.ArchbishopBoss = class ArchbishopBoss {
     const side = p && p.center.x < this.x ? 0 : 1;
     const hand = this.parts ? this.handPos[side] : { x: this.x, y: sy };
     if (a === 'never') {
-      const n = ph === 1 ? 3 : 5;
+      const n = ph === 1 ? 3 : GS.Touch ? 4 : 5;
       const base = p ? Math.atan2(p.center.y - hand.y, p.center.x - hand.x) : Math.PI / 2;
       for (let k = 0; k < n; k++) {
         const ang = base + (k - (n - 1) / 2) * 0.22;
@@ -537,28 +538,29 @@ GS.ArchbishopBoss = class ArchbishopBoss {
       this.word('ALWAYS', q.x, q.y, 0, 60, { color: '#ff8a2a', home: ph === 3 ? 95 : 75, life: 4.5 });
       GS.Synth.warn();
     } else if (a === 'important') {
-      const n = ph === 1 ? 8 : 12;
+      const n = ph === 1 ? 8 : GS.Touch ? 9 : 12;
       for (let k = 0; k < n; k++) this.scene.time.delayedCall(k * 110, () => { if (this.alive) this.word('!!!', GS.util.rand(40, GS.W - 40), 20, 0, 30, { color: '#ffd84a', gravity: 260, life: 4 }); });
       this.scene.chatter.say(this, 'IMPORTANT!!!', { priority: true, time: 1 });
     } else if (a === 'nested') {
       // Вложенный список призывает фанатиков.
       const alive = this.scene.enemies.filter((e) => e.alive).length;
-      if (alive < 5) [80, GS.W - 80].forEach((x) => {
+      if (alive < 5) (GS.Touch ? [128, GS.W - 176] : [80, GS.W - 80]).forEach((x) => {
         const e = new GS.PromptFanatic(this.scene, x, this.scene.floorY);
+        if (GS.Touch) { e.summoned = true; e.spawnDelay = 1.2; e.harmful = false; e.awakeOnce = true; e.chaseSpeed = 35; }
         this.scene.enemies.push(e); this.scene.enemySprites.add(e.sprite);
         this.scene.fx.ring(x, this.scene.floorY - 10, { color: 0xf2e2b0, to: 1.5 });
       });
       this.scene.chatter.say(this, '- ВЛОЖЕННЫЙ ПУНКТ!', { priority: true, time: 1 });
     } else if (a === 'must') {
       this.mustY = p ? Math.round(p.center.y) : this.scene.floorY - 20;
-      this.setState('mustWarn', 0.8);
+      this.setState('mustWarn', GS.Touch ? 1.05 : 0.8);
       return;
     } else if (a === 'unroll') {
       this.unrollX = GS.util.clamp(p ? p.center.x : this.x, 60, GS.W - 60);
-      this.setState('unrollWarn', 0.8);
+      this.setState('unrollWarn', GS.Touch ? 1.05 : 0.8);
       return;
     }
-    this.setState('idle', GS.TUNING.archbishop.every[ph - 1]);
+    this.setState('idle', this.rest());
   }
 
   update(dt) {
@@ -592,7 +594,7 @@ GS.ArchbishopBoss = class ArchbishopBoss {
         this.warn.fillStyle(0xff5a4a, 0.85).fillRect(16, this.mustY - 4, GS.W - 32, 8);
         this.warn.fillStyle(0xffffff, 0.9).fillRect(16, this.mustY - 1, GS.W - 32, 2);
         sc.players.forEach((p) => { if (p.canBeHit && p.body.top < this.mustY + 4 && p.body.bottom > this.mustY - 4) p.hurt(1, p.center.x - 10); });
-        if (this.stateT <= 0) this.setState('idle', B.every[this.phase - 1]);
+        if (this.stateT <= 0) this.setState('idle', this.rest());
         break;
       }
       case 'unrollWarn': {
@@ -605,7 +607,7 @@ GS.ArchbishopBoss = class ArchbishopBoss {
       case 'unroll':
         tx = this.unrollX;
         wantUnroll = sc.floorY - (this.y + this.H / 2);
-        if (this.stateT <= 0) { this.contact = 1; this.setState('idle', B.every[this.phase - 1]); }
+        if (this.stateT <= 0) { this.contact = 1; this.setState('idle', this.rest()); }
         break;
       case 'dying':
         if (Math.random() < 0.5) sc.fx.burst(this.x + GS.util.rand(-30, 30), this.y + GS.util.rand(-40, 40), 2, ['w', 'y', 'o']);

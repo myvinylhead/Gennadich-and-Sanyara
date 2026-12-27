@@ -722,10 +722,12 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
 
   spawnMinion(x, y) {
     if (this.enemies.filter((e) => e.alive).length > 6) return;
+    if (GS.Touch) x = GS.util.clamp(x, 128, GS.W - 160);
     this.fx.ring(x, y, { color: 0x4fe03c, to: 1.5 });
     this.fx.burst(x, y, 10, ['g', 'p']);
     GS.Synth.portal();
     const e = Math.random() < 0.3 ? new GS.Bug(this, x, y) : new GS.Hopper(this, x, y);
+    if (GS.Touch) { e.summoned = true; e.spawnDelay = 1.1; e.harmful = false; e.awakeOnce = true; e.chaseSpeed = 48; }
     this.enemies.push(e);
     this.enemySprites.add(e.sprite);
   }
