@@ -66,13 +66,13 @@ GS.TUNING = {
   // «Церковь Святого Покока»: контекстное окно, скиллы-реликвии; босс-свиток.
   church: { wallSpeed: 16, minGap: 120, pillarRoom: 40, compactPush: 56, relicTime: 10, tddRate: 1.5 },
   archbishop: { hp: 190, coopMul: 1.4, w: 70, h: 96, every: [2.2, 1.9, 1.5] },
-  pizzaBoss: { radius: 72, slices: 8, sliceHp: 22, coopMul: 1.4, phase2: 5, phase3: 2, spin: [0.5, 1.0, -1.5], every: [2.0, 1.6, 1.25] },
+  pizzaBoss: { radius: 72, slices: 8, sliceHp: 22, coopMul: 1.4, phase2: 5, phase3: 2, spin: [0.5, 1.0, -1.5], every: [2.0, 1.85, 1.55] },
   // Все ноты мелодии (minGap: 1), но прощающие правила: широкие окна, мягкие промахи, лишние нажатия не наказываются,
-  // доиграл трек — победа (шкала бота показывает, насколько хорошо сыграл).
+  // для победы нужно доиграть трек и добить копирайт-бота.
   duel: {
     perfect: 0.08, good: 0.17, pxPerStep: 13, minGap: 1, chartFrom: 32, chartTo: 544,
     crowd: { start: 80, max: 100, perfect: 3, good: 2, miss: -3, wrong: 0, claim: -5 },
-    winFrac: 0.6, surviveWins: true, starTime: 8,
+    winFrac: 0.6, surviveWins: false, starTime: 8,
   },
 
   // Шмап «Орбитальный скролл»: корабли, их оружие и спецприёмы.
@@ -138,7 +138,7 @@ GS.TUNING = {
   mama: { hp: 420, coopMul: 1.45, phases: [0.66, 0.33], armor: 0.12, playDeadMul: 2.4, playDead: [5, 4.5, 4], babies: [3, 4, 5],
     babyHp: 5, runnerHp: 4, stun: 2.2, runSpeed: [55, 65, 80], babyFire: [2.2, 1.8, 1.4], babyShotSpeed: 110, every: [1.2, 1.0, 0.85],
     chargeSpeed: 230, waveSpeed: 160, wakeR: 70, hangLen: 160, hangAmp: 0.9, hangPeriod: 3.2, hangTime: 6.4 },
-  opossumMax: { hp: 620, coopMul: 1.4, phases: [0.75, 0.5, 0.25], every: [2.0, 1.8, 1.6, 1.3], rebuild: [0, 22, 16, 15], rebuildWarn: 2.4, waveSpeed: 150 },
+  opossumMax: { hp: 760, coopMul: 1.4, phases: [0.75, 0.5, 0.25], every: [1.85, 1.65, 1.45, 1.25], rebuild: [0, 22, 16, 15], rebuildWarn: 2.4, waveSpeed: 150 },
 
   mech: {
     time: 20,

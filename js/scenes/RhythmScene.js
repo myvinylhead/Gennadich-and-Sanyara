@@ -284,7 +284,7 @@ GS.RhythmScene = class RhythmScene extends Phaser.Scene {
     const c = this.now();
     if (!c) return;
     this.held[lane] = true;
-    const win = this.cfg.good / c.stepDur;
+    const win = (GS.Touch ? this.cfg.good + 0.045 : this.cfg.good) / c.stepDur;
     let best = null, bd = Infinity;
     for (const n of this.notes) {
       if (n.hit || n.missed || n.lane !== lane) continue;
@@ -447,7 +447,7 @@ GS.RhythmScene = class RhythmScene extends Phaser.Scene {
     const c = this.now();
     const step = c ? c.step : -999;
     if (c && this.state === 'play') {
-      const win = this.cfg.good / c.stepDur;
+      const win = (GS.Touch ? this.cfg.good + 0.045 : this.cfg.good) / c.stepDur;
       for (const n of this.notes) {
         if (n.step > step) break;
         if (!n.hit && !n.missed && n.step < step - win) this.miss(n);
@@ -456,7 +456,7 @@ GS.RhythmScene = class RhythmScene extends Phaser.Scene {
           else { this.stats.score += Math.round(30 * dt * (this.starT > 0 ? 2 : 1) * 10); if (Math.random() < 0.3) this.fx.sparks(this.laneX(n.lane), 296, 1, 0xffd84a); }
         }
       }
-      if (step > this.lastStep + 8) { if (this.boss.hp <= 0 || this.cfg.surviveWins) this.win(); else this.fail('ТРЕК ЗАБЛОКИРОВАН: МАЛО ХИТОВ'); }
+      if (step > this.lastStep + 8) { if (this.boss.hp <= 0) this.win(); else this.fail('ТРЕК ЗАБЛОКИРОВАН: МАЛО ХИТОВ'); }
     }
 
     this.drawHighway(step, time);

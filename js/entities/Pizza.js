@@ -710,10 +710,10 @@ GS.PizzaBoss = class PizzaBoss {
     this.lastAttack = a;
     if (a === 'spiral') this.spiral(ph === 1 ? 12 : 16, ph === 1 ? 85 : 95);
     else if (a === 'fan') this.fan(ph === 1 ? 2 : 3, ph === 3 ? 7 : 5);
-    else if (a === 'ring') this.ring(ph === 3 ? 26 : 20, 90);
+    else if (a === 'ring') this.ring(ph === 3 ? 20 : 18, 90);
     else if (a === 'cutter') this.cutter();
-    else if (a === 'stream') { this.streamA = this.rot; this.streamDir = Math.random() < 0.5 ? -1 : 1; this.streamEmit = 0; this.setState('stream', 2.4); return; }
-    else if (a === 'rain') this.cheeseRain(ph === 1 ? 8 : ph === 2 ? 10 : 12);
+    else if (a === 'stream') { this.streamA = this.rot; this.streamDir = Math.random() < 0.5 ? -1 : 1; this.streamEmit = 0; this.setState('stream', 2.0); return; }
+    else if (a === 'rain') this.cheeseRain(ph === 1 ? 8 : ph === 2 ? 9 : 10);
     else if (a === 'lob') this.lob(ph);
     else if (a === 'slam') {
       const p = this.target();
@@ -747,7 +747,7 @@ GS.PizzaBoss = class PizzaBoss {
     if (this.phase === 3 && (this.state === 'idle' || this.state === 'stream')) {
       this.drizzleT -= dt;
       if (this.drizzleT <= 0) {
-        this.drizzleT = 0.75;
+        this.drizzleT = 1.25;
         const p = this.target();
         if (p) { const a = Math.atan2(p.center.y - this.y, p.center.x - this.x); sc.shots.fireEnemy('olive', this.x + Math.cos(a) * this.R * 0.8, this.y + Math.sin(a) * this.R * 0.8, Math.cos(a) * 120, Math.sin(a) * 120); }
       }
@@ -767,8 +767,8 @@ GS.PizzaBoss = class PizzaBoss {
         this.streamA += this.streamDir * dt * 2.3;
         this.streamEmit -= dt;
         if (this.streamEmit <= 0) {
-          this.streamEmit = 0.12;
-          const arms = this.phase === 3 ? 3 : 2;
+          this.streamEmit = 0.18;
+          const arms = 2;
           for (let k = 0; k < arms; k++) {
             const a = this.streamA + k / arms * Math.PI * 2;
             sc.shots.fireEnemy('olive', this.x + Math.cos(a) * this.R * 0.9, this.y + Math.sin(a) * this.R * 0.9, Math.cos(a) * 105, Math.sin(a) * 105);

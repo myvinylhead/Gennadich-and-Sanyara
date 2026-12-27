@@ -66,6 +66,17 @@
     }
     #loading canvas {box-shadow:none; max-width:94vw; height:auto; image-rendering:pixelated}
     #loading .sky {position:absolute;inset:0;width:100%;height:100%;max-width:none;pointer-events:none}
+    #loading .turn-phone {
+      display:none; position:absolute; top:calc(max(5px,env(safe-area-inset-top)) + 70px);
+      left:50%; transform:translateX(-50%); width:min(88vw,600px);
+      height:auto; image-rendering:pixelated; pointer-events:none;
+    }
+    @media (pointer:coarse) and (orientation:portrait) {#loading .turn-phone{display:block}}
+    body > canvas.starfield {
+      display:none; position:fixed; inset:0; width:100%; height:100%;
+      pointer-events:none; image-rendering:pixelated; z-index:0; box-shadow:none;
+    }
+    @media (pointer:coarse) and (orientation:portrait) {body > canvas.starfield{display:block}}
     #loading .meter {position:relative;width:288px}
     #loading button {position:relative;padding:0;border:0;background:transparent;cursor:pointer}
     #loading button:active {transform:translateY(3px)}
@@ -78,6 +89,7 @@
 <body>
   <div id="loading" role="status">
     <canvas class="sky" aria-hidden="true"></canvas>
+    <canvas class="turn-phone" width="155" height="7" role="img" aria-label="Поверни телефон для игры"></canvas>
     <canvas class="meter" width="144" height="44" role="img" aria-label="Загрузка игры"></canvas>
     <button hidden aria-label="Повторить" onclick="location.reload()"><canvas width="80" height="23"></canvas></button>
   </div>
@@ -93,7 +105,9 @@
         Р:[30,17,17,30,16,16,16],У:[17,17,17,15,1,17,14],К:[17,18,20,24,20,18,17],
         И:[17,17,19,21,25,17,17],Ы:[17,17,17,25,21,21,25],О:[14,17,17,17,17,17,14],
         Ш:[21,21,21,21,21,21,31],Б:[31,16,16,30,17,17,30],П:[31,17,17,17,17,17,17],
-        В:[30,17,17,30,17,17,30],Т:[31,4,4,4,4,4,4],Ь:[16,16,16,30,17,17,30]
+        В:[30,17,17,30,17,17,30],Т:[31,4,4,4,4,4,4],Ь:[16,16,16,30,17,17,30],
+        Е:[31,16,16,30,16,16,31],Н:[17,17,17,31,17,17,17],Ф:[4,14,21,21,14,4,4],
+        Л:[7,9,9,9,9,9,17],Д:[15,9,9,9,9,31,17],Я:[15,17,17,15,5,9,17]
       };
       function rect(c,x,y,w,h,color) { c.fillStyle=color; c.fillRect(x,y,w,h); }
       function label(c,text,y,color) {
@@ -110,17 +124,22 @@
         rect(c,x+1,y+1,w-2,h-2,color);
         rect(c,x,y+3,w,h-6,color);
       }
+      label(loader.querySelector('.turn-phone').getContext('2d'),'ПОВЕРНИ ТЕЛЕФОН ДЛЯ ИГРЫ',0,'#b4ff5a');
       const sky=loader.querySelector('.sky');
-      sky.width=Math.ceil(innerWidth/2); sky.height=Math.ceil(innerHeight/2);
-      const stars=sky.getContext('2d');
-      for(let i=0;i<sky.width*sky.height/700;i++) {
-        const x=Math.floor(Math.random()*sky.width), y=Math.floor(Math.random()*sky.height);
-        if(Math.abs(x-sky.width/2)<115 && Math.abs(y-sky.height/2)<54) continue;
-        if(i%13===0) {
-          rect(stars,x-1,y,3,1,'#7656bf'); rect(stars,x,y-1,1,3,'#7656bf');
+      function drawSky() {
+        sky.width=Math.ceil(innerWidth/2); sky.height=Math.ceil(innerHeight/2);
+        const stars=sky.getContext('2d');
+        for(let i=0;i<sky.width*sky.height/700;i++) {
+          const x=Math.floor(Math.random()*sky.width), y=Math.floor(Math.random()*sky.height);
+          if(Math.abs(x-sky.width/2)<115 && Math.abs(y-sky.height/2)<54) continue;
+          if(i%13===0) {
+            rect(stars,x-1,y,3,1,'#7656bf'); rect(stars,x,y-1,1,3,'#7656bf');
+          }
+          rect(stars,x,y,1,1,['#ae94ff','#5634a3','#463675','#382957'][i%4]);
         }
-        rect(stars,x,y,1,1,['#ae94ff','#5634a3','#463675','#382957'][i%4]);
       }
+      drawSky();
+      window.addEventListener('resize',drawSky);
       const btn=retry.firstElementChild.getContext('2d');
       frame(btn,0,0,80,23,'#b08cff'); frame(btn,1,1,78,21,'#120c2e');
       frame(btn,2,2,76,17,'#3a2370'); label(btn,'ПОВТОРИТЬ',7,'#b4ff5a');
@@ -156,17 +175,18 @@
       const onError = e => { if (e.target instanceof HTMLScriptElement || e.target instanceof HTMLLinkElement && e.target.rel === 'stylesheet') fail(); };
       window.addEventListener('error', onError, true);
       const timeout = setTimeout(() => { loader.querySelector('button').hidden = false; }, 30000);
+      window.addEventListener('game-load-error', fail);
       window.addEventListener('game-ready', () => {
         clearTimeout(timeout);
         window.removeEventListener('error', onError, true);
+        window.removeEventListener('game-load-error', fail);
         if (failed) return;
-        const finish = () => { clearInterval(timer); loader.remove(); };
-        if (new URLSearchParams(location.search).get('loader') === '1') setTimeout(finish, 6000);
-        else finish();
+        const finish = () => { clearInterval(timer); document.body.insertBefore(sky, loader); sky.className='starfield'; loader.remove(); };
+        finish();
       }, {once:true});
     })();
   </script>
-  <link rel="stylesheet" href="touch.css?v=mobile27">
+  <link rel="stylesheet" href="touch.css?v=mobile35">
   <div id="game"></div>
   <div id="rotateHint" aria-label="Поверни телефон для игры"></div>
   <button type="button" id="fullscreen" aria-label="На весь экран" hidden>
@@ -190,9 +210,9 @@
   <!-- Без сборки и без сервера: обычные скрипты в фиксированном порядке (открывается двойным кликом). -->
   <script src="vendor/phaser.min.js"></script>
   <script src="js/core.js"></script>
-  <script src="js/tuning.js"></script>
+  <script src="js/tuning.js?v=balance28"></script>
   <script src="js/save.js?v=cp2"></script>
-  <script src="js/touch.js?v=mobile26"></script>
+  <script src="js/touch.js?v=mobile28"></script>
   <script src="js/input.js"></script>
   <script src="js/data/lines.js"></script>
   <script src="js/data/images.js"></script>
@@ -232,7 +252,7 @@
   <script src="js/entities/Mech.js"></script>
   <script src="js/entities/Race.js"></script>
   <script src="js/entities/Rhythm.js"></script>
-  <script src="js/entities/Pizza.js"></script>
+  <script src="js/entities/Pizza.js?v=balance28"></script>
   <script src="js/entities/Church.js"></script>
   <script src="js/level/parse.js"></script>
   <script src="js/level/level1.js?v=mobile27"></script>
@@ -245,7 +265,7 @@
   <script src="js/level/churchboss.js"></script>
   <script src="js/level/boss.js"></script>
   <script src="js/level/space.js"></script>
-  <script src="js/scenes/BootScene.js?v=mobile27"></script>
+  <script src="js/scenes/BootScene.js?v=load32"></script>
   <script src="js/scenes/FxLabScene.js"></script>
   <script src="js/scenes/RigLabMoves.js"></script>
   <script src="js/scenes/RigLabScene.js"></script>
@@ -253,9 +273,9 @@
   <script src="js/scenes/SelectScene.js?v=cats3of8"></script>
   <script src="js/scenes/StoryScene.js?v=sound1"></script>
   <script src="js/scenes/IntroScene.js"></script>
-  <script src="js/scenes/LevelScene.js?v=pickup28"></script>
+  <script src="js/scenes/LevelScene.js?v=balance28"></script>
   <script src="js/scenes/ShmupScene.js?v=cats3of8"></script>
-  <script src="js/scenes/RhythmScene.js"></script>
+  <script src="js/scenes/RhythmScene.js?v=balance28"></script>
   <script src="js/scenes/HudScene.js?v=cats3of8"></script>
   <script src="js/scenes/PauseScene.js"></script>
   <script src="js/scenes/ResultsScene.js?v=cats3of8"></script>

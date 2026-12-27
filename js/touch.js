@@ -22,10 +22,12 @@ GS.Touch = (() => {
     if (held(f.key)) return;
     f.el.classList.remove('on');
     if (f.key==='stick') stick.style.transform='';
-    if (f.lane!==undefined) scene.held[f.lane]=false;
+    if (f.lane!==undefined && scene?.held) scene.held[f.lane]=false;
   }
   function reset() {
-    for (const id of fingers.keys()) release(id);
+    for (const id of [...fingers.keys()]) release(id);
+    fingers.clear();
+    if (stick) stick.style.transform='';
     taps.clear();
   }
   function move(ev) {
@@ -55,7 +57,7 @@ GS.Touch = (() => {
       GS.Synth.unlock();
       const key=names[id] || id;
       if ((key==='stick' || key==='flight') && held(key)) return;
-      el.setPointerCapture(ev.pointerId);
+      try { el.setPointerCapture(ev.pointerId); } catch (_) { /* global pointerup still releases */ }
       fingers.set(ev.pointerId,{key,el,lane});
       el.classList.add('on');
       if (key==='flight') {
@@ -127,6 +129,8 @@ GS.Touch = (() => {
       reset(); root.replaceChildren(); scene=null;
     });
   }
+  window.addEventListener('pointerup',ev=>release(ev.pointerId),true);
+  window.addEventListener('pointercancel',ev=>release(ev.pointerId),true);
   window.addEventListener('blur',reset);
   document.addEventListener('visibilitychange',reset);
   function resize() { reset(); mode=null; }

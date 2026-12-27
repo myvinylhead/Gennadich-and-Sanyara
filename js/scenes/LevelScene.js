@@ -306,6 +306,10 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     ph.add.collider(this.playerGroup, this.platforms, null, dropProcess);
     ph.add.collider(this.mechSprites, this.platforms);
     ph.add.collider(this.playerGroup, this.gridSprites, null, dropProcess);
+    ph.add.overlap(this.shots.enemy, this.gridSprites, (a, b) => {
+      const shot = a.hits !== undefined ? a : b;
+      if (shot.active) this.shots.kill(shot, shot.kind !== 'grenade');
+    });
 
     // Снаряды о стены.
     ph.add.collider(this.shots.player, this.layer, (s) => this.shots.kill(s), (s, tile) => !isOneway(tile));

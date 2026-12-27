@@ -5,21 +5,27 @@ GS.Images = {
     const keys = Object.keys(data).filter((k) => !scene.textures.exists(k));
     if (!keys.length) { done(); return; }
     let left = keys.length;
+    let failed = false;
     const want = new Set(keys);
     const tick = (key) => {
-      if (!want.has(key)) return;
+      if (failed || !want.has(key)) return;
       want.delete(key);
       if (--left === 0) {
         scene.textures.off('addtexture', tick);
-        scene.textures.off('onerror', tick);
+        scene.textures.off('onerror', onError);
         done();
       }
     };
     scene.textures.on('addtexture', tick);
-    scene.textures.on('onerror', tick);
+    const onError = key => {
+      if (failed || !want.has(key)) return;
+      failed = true;
+      scene.textures.off('addtexture', tick);
+      scene.textures.off('onerror', onError);
+      window.dispatchEvent(new Event('game-load-error'));
+    };
+    scene.textures.on('onerror', onError);
     keys.forEach((k) => scene.textures.addBase64(k, data[k]));
-    // Страховка: не ждать вечно.
-    setTimeout(() => { if (left > 0) { left = 1; tick([...want][0]); } }, 4000);
   },
 };
 
@@ -41,7 +47,7 @@ GS.BootScene = class BootScene extends Phaser.Scene {
   }
 
   go(t0) {
-    this.events.once('shutdown', () => requestAnimationFrame(() => window.dispatchEvent(new Event('game-ready'))));
+    this.events.once('shutdown', () => setTimeout(() => window.dispatchEvent(new Event('game-ready')), 0));
     if (GS.DEBUG) console.log(`[boot] textures in ${Math.round(performance.now() - t0)} ms`);
     const q = GS.QUERY;
     if (q.credits === '1') { this.scene.start('Ending'); return; }
