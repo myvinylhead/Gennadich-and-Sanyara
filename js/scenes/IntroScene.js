@@ -13,7 +13,6 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
     this.phase = null;
     this.video = null;
     this.hint = null;
-    this.videoGate = null;
     this.left = false;
     this.stars = this.add.tileSprite(0, 0, W, H, 'bg/stars1').setOrigin(0).setAlpha(0.5);
     GS.extendMenu(this, this.stars);
@@ -26,7 +25,7 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
     this.events.once('shutdown', () => this.cleanup());
 
     // Звук уже разрешён (повтор из меню) — сразу заставка; иначе сначала просим нажать клавишу.
-    if (GS.Synth.ctx) this.splash();
+    if (GS.Synth.ctx && !GS.Touch) this.splash();
     else this.gate();
   }
 
@@ -71,6 +70,7 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
   press() {
     if (this.phase === 'gate') {
       GS.Synth.unlock();
+      if (GS.Touch) this.primeVideo();
       this.leaveGate();
     } else if (this.phase === 'splash') {
       // Пропуск заставки — сразу к ролику (не раньше чем через полсекунды, чтобы не проскочить её тем же нажатием).
@@ -226,13 +226,7 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
   }
 
   // ——— Ролик ———
-  playVideo() {
-    if (this.phase === 'video' || this.left) return;
-    this.phase = 'video';
-    this.videoAt = performance.now();
-    if (GS.QUERY.novideo) { this.finish(); return; }
-    // При раннем запуске ролика заставка студии ещё видна под видео.
-    if (!this.cameras.main.fadeEffect.isComplete) this.cameras.main.fade(1, 7, 5, 26, true);
+  createVideo() {
     const v = document.createElement('video');
     v.src = GS.INTRO_VIDEO;
     v.playsInline = true;
@@ -240,45 +234,57 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
     v.volume = Math.max(0, Math.min(1, GS.Save.data.settings.music));
     v.muted = GS.Synth.muted;
     v.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;object-fit:contain;background:#000;z-index:20';
+    document.body.append(v);
+    this.video = v;
+    return v;
+  }
+
+  // Первое касание разрешает звук именно этому video-элементу в Safari.
+  primeVideo() {
+    if (this.video || GS.QUERY.novideo) return;
+    const v = this.createVideo();
+    v.style.opacity = '0';
+    v.style.pointerEvents = 'none';
+    try {
+      const p = v.play();
+      this.videoPriming = p?.then ? p.then(() => {
+        if (this.phase !== 'video') {
+          v.pause();
+          v.currentTime = 0;
+        }
+      }).catch(() => {}) : null;
+    } catch (_) { this.videoPriming = null; }
+  }
+
+  playVideo() {
+    if (this.phase === 'video' || this.left) return;
+    this.phase = 'video';
+    this.videoAt = performance.now();
+    if (GS.QUERY.novideo) { this.finish(); return; }
+    if (!this.cameras.main.fadeEffect.isComplete) this.cameras.main.fade(1, 7, 5, 26, true);
+    const v = this.video || this.createVideo();
+    v.style.opacity = '1';
+    v.style.pointerEvents = 'auto';
     const hint = document.createElement('div');
     hint.textContent = GS.Touch ? 'КОСНИСЬ, ЧТОБЫ ПРОПУСТИТЬ' : 'ЛЮБАЯ КЛАВИША — ПРОПУСТИТЬ';
     hint.style.cssText = 'position:fixed;right:16px;bottom:12px;z-index:21;font:bold 12px/1 monospace;letter-spacing:1px;'
       + 'color:#b4ff5a;opacity:0;transition:opacity .6s;pointer-events:none;text-shadow:0 0 6px #000';
-    document.body.append(v, hint);
-    this.video = v;
+    document.body.append(hint);
     this.hint = hint;
     setTimeout(() => { if (this.hint) this.hint.style.opacity = '0.65'; }, 800);
     v.addEventListener('ended', () => this.finish());
     v.addEventListener('error', () => this.finish());
     const start = () => {
       if (this.left || this.video !== v) return;
-      v.muted = GS.Synth.muted;
+      try { v.currentTime = 0; } catch (_) {}
       const p = v.play();
-      if (p?.then) p.then(() => {
-        this.videoGate?.remove();
-        this.videoGate = null;
-      }).catch(() => this.showVideoGate(start));
+      if (p?.catch) p.catch(() => {
+        if (GS.Touch) v.controls = true; // Редкий случай: браузер не сохранил разрешение первого касания.
+        else { v.muted = true; v.play().catch(() => this.finish()); }
+      });
     };
-    // На телефоне запуск звукового видео привязываем к отдельному касанию.
-    if (GS.Touch && !v.muted && v.volume > 0) this.showVideoGate(start);
+    if (GS.Touch && this.videoPriming) this.videoPriming.then(start);
     else start();
-  }
-
-  showVideoGate(start) {
-    if (this.left || !this.video || this.videoGate) return;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.textContent = '▶ СМОТРЕТЬ СО ЗВУКОМ';
-    button.setAttribute('aria-label', 'Запустить вступительный ролик со звуком');
-    button.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:22;'
-      + 'min-height:56px;padding:12px 18px;border:3px solid #b08cff;background:#1d1445;color:#b4ff5a;'
-      + 'font:bold 16px/1.3 monospace;white-space:nowrap;touch-action:manipulation;cursor:pointer';
-    button.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); start(); });
-    button.addEventListener('keydown', e => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); start(); }
-    });
-    document.body.append(button);
-    this.videoGate = button;
   }
 
   finish(skipped = false) {
@@ -297,7 +303,6 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
   }
 
   removeVideo() {
-    if (this.videoGate) { this.videoGate.remove(); this.videoGate = null; }
     if (this.video) { this.video.pause(); this.video.removeAttribute('src'); this.video.load(); this.video.remove(); this.video = null; }
     if (this.hint) { this.hint.remove(); this.hint = null; }
   }
