@@ -48,7 +48,7 @@ GS.Menu = class Menu {
     if (C) {
       if (C.sys.up) this.move(-1);
       if (C.sys.down) this.move(1);
-      if (C.sys.confirm) this.select();
+      if (C.sys.confirm) { this.select(); return; }
       const it = this.items[this.index];
       if (it.change && (C.sys.left || C.sys.right)) { it.change(C.sys.left ? -1 : 1, this); GS.Synth.menuMove(); }
     }
@@ -187,7 +187,8 @@ GS.TitleScene = class TitleScene extends Phaser.Scene {
     this.buildMain();
 
     this.footer = GS.text(this, W / 2, H - 9, 'КОСМОС СЛОЖЕН, НО ПРОДАКШН — СВЯЩЕНЕН!', { color: '#7d52d6', origin: [0.5, 0.5] });
-    GS.text(this, W - 4, 4, 'V1.0', { color: '#3a2a5a', origin: [1, 0] });
+    this.add.image(20, 19, 'ui/cat').setScale(2);
+    GS.text(this, 33, 19, GS.Save.catProgress(), { color: '#ffd84a', scale: 2, origin: [0, .5] });
     // ?music=<трек> — послушать любой трек на титуле (например, ?music=theme).
     GS.Music.play(typeof GS.QUERY.music === 'string' ? GS.QUERY.music : 'theme');
     this.cameras.main.fadeIn(400, 7, 5, 26);
@@ -201,12 +202,21 @@ GS.TitleScene = class TitleScene extends Phaser.Scene {
       { label: 'КООП НА ДВОИХ', action: () => this.go('Select', { players: 2 }) },
       { label: 'ВЫБОР ЭТАПА', disabled: unlocked < 2, action: () => this.go('Select', { players: 1, pickStage: true }) },
       { label: 'НАСТРОЙКИ', action: () => this.buildSettings() },
-      { label: 'ИНТРО', action: () => this.go('Intro') },
-      { label: 'ШОУРУМ АТАК', action: () => this.go('RigLab') },
-      { label: 'ШОУРУМ ЭФФЕКТОВ', action: () => this.go('FxLab') },
+      { label: 'ДОПОЛНИТЕЛЬНО', action: () => this.buildExtras() },
     ];
     this.menu = new GS.Menu(this, GS.W / 2, 186, items, { gap: 15, controls: this.controls });
     this.drawButton();
+  }
+
+  buildExtras() {
+    this.menu.destroy();
+    const items = [
+      { label: 'ИНТРО', action: () => this.go('Intro') },
+      { label: 'ШОУРУМ АТАК', action: () => this.go('RigLab') },
+      { label: 'ШОУРУМ ЭФФЕКТОВ', action: () => this.go('FxLab') },
+      { label: 'НАЗАД', action: () => this.buildMain() },
+    ];
+    this.menu = new GS.Menu(this, GS.W / 2, 186, items, { gap: 15, controls: this.controls });
   }
 
   buildSettings() {
@@ -238,7 +248,7 @@ GS.TitleScene = class TitleScene extends Phaser.Scene {
     this.portalGlow.setScale(6 + Math.sin(time / 400) * 0.4);
     this.logo.y = this.logoY + Math.round(Math.sin(time / 600) * 2);
     // Кнопка-подсветка выбранного пункта.
-    if (this.button && this.menu.items[0].label === 'СДЕЛАТЬ КРАСИВО') {
+    if (this.button && !this.menu.items.some(item => item.change)) {
       const t = this.menu.texts[this.menu.index];
       const w = t.displayWidth + 20;
       const g = this.button;

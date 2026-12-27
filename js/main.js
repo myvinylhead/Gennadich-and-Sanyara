@@ -16,10 +16,14 @@
     const scale = GS.game.scale, zoom = crispZoom();
     const level = GS.level;
     const wide = level instanceof GS.LevelScene && !level.isBoss;
-    const width = wide ? Math.max(GS.W, Math.min(level.worldW, 2 * Math.ceil((GS.Touch ? document.getElementById("game").clientWidth : innerWidth) / zoom / 2))) : GS.W;
+    const arena = level instanceof GS.LevelScene && level.def.boss === 'max2';
+    const available = GS.Touch ? document.getElementById('game').clientWidth : innerWidth;
+    const fitWidth = Math.max(GS.W, 2 * Math.ceil(available / zoom / 2));
+    const width = (arena || GS.creditsOpen) ? fitWidth : wide ? Math.min(level.worldW, fitWidth) : GS.W;
     if (scale.width !== width) scale.resize(width, GS.H);
     scale.setZoom(zoom);
     if (wide) level.bg.resize(width);
+    if (arena) level.resizeArena(width);
   };
 
   GS.centerOverlay = scene => {

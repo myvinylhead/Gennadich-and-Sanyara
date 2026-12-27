@@ -88,7 +88,7 @@ GS.SelectScene = class SelectScene extends Phaser.Scene {
     if (this.locked[hero]) s.rig.setTintAll(0x1a1430);
     const cfg = GS.TUNING.heroes[hero];
     s.name.setText(this.locked[hero] ? '???' : cfg.name).setTint(GS.hex(cfg.color));
-    const info = this.locked[hero] ? ['ЗАБЛОКИРОВАН', 'НАЙДИ 3 ЗОЛОТЫХ КОШКИ', `ИЛИ ПРОЙДИ ИГРУ  (${GS.Save.catCount()}/3)`] : GS.HERO_INFO[hero];
+    const info = this.locked[hero] ? ['ЗАБЛОКИРОВАН', `СОБЕРИ ${GS.Save.catGoal} СУСАЛЬНЫЕ КОШКИ`, `ИЛИ ПРОЙДИ ИГРУ  (${GS.Save.catCount()}/${GS.Save.catGoal})`] : GS.HERO_INFO[hero];
     s.info.forEach((t, k) => t.setText(info[k] || ''));
     s.stage.clear();
     s.stage.fillStyle(GS.hex(cfg.color), 0.25).fillEllipse(s.x, 191, 110, 14);

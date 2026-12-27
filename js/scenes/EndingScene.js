@@ -1,20 +1,35 @@
-// Финальные титры: стикеры, итоги, разблокировка Юрича.
+// Финальные титры: стикеры, итоги, прогресс коллекции.
 GS.EndingScene = class EndingScene extends Phaser.Scene {
   constructor() { super('Ending'); }
 
   create() {
     this.leaving = false;
     const W = GS.W, H = GS.H;
-    const wasLocked = !GS.Save.yurichUnlocked() && GS.QUERY.move!=='victory';
-    if (GS.QUERY.move!=='victory') GS.Save.data.finished = true;
-    GS.Save.write();
+    const preview = GS.QUERY.move === 'victory' || GS.QUERY.credits === '1';
+    const newlyUnlocked = !preview && !GS.Save.yurichUnlocked();
+    if (!preview) {
+      GS.Save.data.finished = true;
+      GS.Save.write();
+    }
     this.controls = new GS.Controls(this, 1);
     this.cameras.main.setBackgroundColor('#000000');
-    const host = this.game.canvas.parentElement;
-    host.classList.add('cinematic');
-    this.events.once('shutdown', () => host.classList.remove('cinematic'));
-    if (this.textures.exists('story/title')) { const t = this.add.image(W / 2, H / 2, 'story/title').setAlpha(0.35); t.setScale(W / t.width); }
-    this.add.rectangle(0, 0, W, H, 0x07051a, 0.45).setOrigin(0);
+    GS.creditsOpen = true;
+    GS.applyZoom();
+    GS.centerOverlay(this);
+    const backdrop = this.add.image(W / 2, H / 2, 'story/credits').setAlpha(.35);
+    const shade = this.add.rectangle(W / 2, H / 2, W, H, 0x07051a, .45);
+    const fit = () => {
+      const width = this.scale.width;
+      backdrop.setScale(Math.max(width / backdrop.width, H / backdrop.height));
+      shade.displayWidth = width;
+    };
+    fit();
+    this.scale.on('resize', fit);
+    this.events.once('shutdown', () => {
+      this.scale.off('resize', fit);
+      GS.creditsOpen = false;
+      GS.applyZoom();
+    });
     const T = GS.session.totals;
     const lines = [
       ['ГЕННАДИЧ И САНЯРА', '#ffe14a', 2],
@@ -39,9 +54,9 @@ GS.EndingScene = class EndingScene extends Phaser.Scene {
       [`ВРЕМЯ: ${GS.util.fmtTime(T.time)}`, '#ffd84a', 1],
       [`ХРЮЧЕВА ПОФИКШЕНО: ${T.kills}`, '#ffd84a', 1],
       [`РЕФАКТОРИНГОВ: ${T.deaths}`, '#ffd84a', 1],
-      [`ЗОЛОТЫХ КОШЕК: ${GS.Save.catCount()} / 3`, '#ffd84a', 1],
+      [`СУСАЛЬНЫЕ КОШКИ: ${GS.Save.catProgress()}`, '#ffd84a', 1],
       ['', '', 1],
-      [wasLocked ? 'ЮРИЧ РАЗБЛОКИРОВАН!' : 'ЮРИЧ ГОРДИТСЯ ВАМИ', '#ff5a4a', 2],
+      [newlyUnlocked ? 'ЮРИЧ ОТКРЫТ!' : 'ЮРИЧ ГОРДИТСЯ ВАМИ', '#ff5a4a', 2],
       ['', '', 1],
       ['КОСМОС СЛОЖЕН, НО ПРОДАКШН — СВЯЩЕНЕН!', '#b4ff5a', 1],
       ['СПАСИБО ЗА ИГРУ!', '#ffffff', 2],
@@ -61,6 +76,7 @@ GS.EndingScene = class EndingScene extends Phaser.Scene {
       return r;
     });
     this.stickers = new GS.Stickers(this);
+    this.stickers.top = true; // Нижний край занят героями.
     this.stT = 1;
     this.events_ = ['win', 'pizza', 'combo', 'super', 'idle', 'coffee', 'cat', 'mech', 'artifact'];
     GS.Music.play('theme');

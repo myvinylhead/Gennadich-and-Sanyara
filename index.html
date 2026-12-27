@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="ru">
 <head>
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Геннадич и Саняра: Нейросетевые приключения</title>
@@ -38,35 +39,63 @@
       image-rendering: crisp-edges;
       box-shadow: 0 0 80px rgba(120, 80, 255, 0.25);
     }
+    #sound {
+      position: fixed; z-index: 30;
+      --gap: clamp(16px, 2.5vmin, 28px);
+      top: calc(env(safe-area-inset-top) + var(--gap));
+      right: calc(env(safe-area-inset-right) + var(--gap));
+      width: 48px; height: 48px; padding: 0; border: 0; background: transparent;
+      cursor: pointer; touch-action: manipulation; color: #b08cff;
+      -webkit-tap-highlight-color: transparent;
+    }
+    #sound svg { pointer-events: none; width: 100%; height: 100%; }
+    #sound[aria-pressed=true] .off, #sound[aria-pressed=false] .on { display: none; }
+    #sound:focus-visible { outline: 2px solid #beff65; outline-offset: 3px; }
+    @media (hover:hover) { #sound:hover { color: #beff65; } }
+    #sound:active { transform: translateY(2px); }
+    .mobile #sound { --gap: 12px; }
+    #pad button:is(.full,.pause,.skip) { right: 62px; top: 9px; }
   </style>
   <link rel="stylesheet" href="touch.css">
 </head>
 <body>
   <div id="game"></div>
+  <button type="button" id="sound" aria-label="Звук" aria-pressed="true" title="Выключить звук">
+    <svg viewBox="0 0 24 24" aria-hidden="true" shape-rendering="crispEdges">
+      <path fill="#08051a" d="M8 0h8v1h3v2h2v2h2v3h1v8h-1v3h-2v2h-2v2h-3v1H8v-1H5v-2H3v-2H1v-3H0V8h1V5h2V3h2V1h3z"/>
+      <path fill="currentColor" d="M8 1h8v1h3v2h1v1h2v3h1v8h-1v3h-2v1h-1v2h-3v1H8v-1H5v-2H4v-1H2v-3H1V8h1V5h2V4h1V2h3z"/>
+      <path fill="#241849" d="M8 2h8v1h2v2h2v1h1v2h1v8h-1v2h-2v1h-1v1h-2v1H8v-1H6v-1H5v-1H3v-2H2V8h1V6h1V5h2V3h2z"/>
+      <path fill="#e2e4ff" d="M8 2h6v1H8v1H6V3h2z"/>
+      <path fill="#fff" d="M5 10h3V9h1V8h1V7h2v10h-2v-1H9v-1H8v-1H5z"/>
+      <path class="on" fill="#b4ff5a" d="M14 9h1v1h1v4h-1v1h-1v-2h1v-2h-1zM16 7h1v1h1v2h1v4h-1v2h-1v1h-1v-2h1V9h-1z"/>
+      <path class="off" fill="#ff779b" d="M14 9h2v1h1v-1h2v2h-1v2h1v2h-2v-1h-1v1h-2v-2h1v-2h-1zM16 11h1v2h-1z"/>
+    </svg>
+  </button>
 
   <!-- Без сборки и без сервера: обычные скрипты в фиксированном порядке (открывается двойным кликом). -->
   <script src="vendor/phaser.min.js"></script>
   <script src="js/core.js"></script>
   <script src="js/tuning.js"></script>
-  <script src="js/save.js"></script>
+  <script src="js/save.js?v=cp2"></script>
   <script src="js/touch.js"></script>
   <script src="js/input.js"></script>
   <script src="js/data/lines.js"></script>
   <script src="js/data/images.js"></script>
-  <script src="js/data/ending.js"></script>
+  <script src="js/data/checkpoint.js"></script>
+  <script src="js/data/ending.js?v=panorama1"></script>
   <script src="js/data/max2.js"></script>
   <script src="js/data/max5-giant.js"></script>
-  <script src="js/audio/synth.js"></script>
-  <script src="js/audio/music.js"></script>
+  <script src="js/audio/synth.js?v=sound1"></script>
+  <script src="js/audio/music.js?v=sound1"></script>
   <script src="js/art/pixel.js"></script>
   <script src="js/art/font.js"></script>
   <script src="js/art/heroes.js"></script>
   <script src="js/art/heroSprites.js"></script>
   <script src="js/art/enemies.js"></script>
-  <script src="js/art/items.js"></script>
+  <script src="js/art/items.js?v=cp1"></script>
   <script src="js/art/fx.js"></script>
   <script src="js/art/tiles.js"></script>
-  <script src="js/art/background.js"></script>
+  <script src="js/art/background.js?v=panorama1"></script>
   <script src="js/rig/Skeleton.js"></script>
   <script src="js/rig/clips.js"></script>
   <script src="js/rig/moves.js"></script>
@@ -74,14 +103,14 @@
   <script src="js/rig/enemyRigs.js"></script>
   <script src="js/fx/fx.js"></script>
   <script src="js/fx/bubbles.js"></script>
-  <script src="js/fx/stickers.js"></script>
+  <script src="js/fx/stickers.js?v=panorama1"></script>
   <script src="js/entities/Projectiles.js"></script>
   <script src="js/entities/Player.js"></script>
-  <script src="js/entities/Pickups.js"></script>
+  <script src="js/entities/Pickups.js?v=cp3"></script>
   <script src="js/entities/enemies.js"></script>
   <script src="js/entities/Opossum.js"></script>
   <script src="js/entities/MaxArena.js"></script>
-  <script src="js/entities/Max2.js"></script>
+  <script src="js/entities/Max2.js?v=wide2"></script>
   <script src="js/entities/OpossumMax.js"></script>
   <script src="js/entities/MamaOpossum.js"></script>
   <script src="js/entities/Mech.js"></script>
@@ -104,17 +133,18 @@
   <script src="js/scenes/FxLabScene.js"></script>
   <script src="js/scenes/RigLabMoves.js"></script>
   <script src="js/scenes/RigLabScene.js"></script>
-  <script src="js/scenes/TitleScene.js"></script>
-  <script src="js/scenes/SelectScene.js"></script>
-  <script src="js/scenes/StoryScene.js"></script>
+  <script src="js/scenes/TitleScene.js?v=extras1"></script>
+  <script src="js/scenes/SelectScene.js?v=cats3of8"></script>
+  <script src="js/scenes/StoryScene.js?v=sound1"></script>
   <script src="js/scenes/IntroScene.js"></script>
-  <script src="js/scenes/LevelScene.js"></script>
-  <script src="js/scenes/ShmupScene.js"></script>
+  <script src="js/scenes/LevelScene.js?v=cp2"></script>
+  <script src="js/scenes/ShmupScene.js?v=cats3of8"></script>
   <script src="js/scenes/RhythmScene.js"></script>
-  <script src="js/scenes/HudScene.js"></script>
+  <script src="js/scenes/HudScene.js?v=cats3of8"></script>
   <script src="js/scenes/PauseScene.js"></script>
-  <script src="js/scenes/ResultsScene.js"></script>
-  <script src="js/scenes/EndingScene.js"></script>
-  <script src="js/main.js"></script>
+  <script src="js/scenes/ResultsScene.js?v=cats3of8"></script>
+  <script src="js/scenes/EndingScene.js?v=cats3of8"></script>
+  <script src="js/audio/soundButton.js"></script>
+  <script src="js/main.js?v=panorama1"></script>
 </body>
 </html>

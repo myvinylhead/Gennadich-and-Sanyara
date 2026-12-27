@@ -57,13 +57,6 @@ GS.ItemArt = (() => {
     p.px(9, 7, '#fff3a8'); p.px(10, 8, '#fff3a8'); p.px(5, 2, '#fff3a8');
   }
 
-  function terminal(p, on) {
-    p.rect(5, 12, 4, 10, '#3a3a52'); p.rect(2, 20, 10, 2, '#2a2a3c');
-    p.rect(0, 0, 14, 12, '#2a2a3c'); p.rect(1, 1, 12, 10, on ? '#0d2a14' : '#2a0d14');
-    GS.Font.draw(p, 'GIT', 2, 2, on ? '#4fe03c' : '#ff5a4a');
-    p.rect(2, 9, on ? 9 : 3, 1, on ? '#b4ff5a' : '#ff5a4a');
-  }
-
   function portal(p, on) {
     const cx = 24, cy = 24;
     for (let r = 23; r > 1; r -= 1) {
@@ -124,8 +117,15 @@ GS.ItemArt = (() => {
       mk('item/crystal', 9, 14, crystal);
       mk('item/artifact', 17, 17, artifact);
       mk('item/cat', 14, 16, cat);
-      mk('obj/terminal_off', 14, 22, (p) => terminal(p, false));
-      mk('obj/terminal_on', 14, 22, (p) => terminal(p, true));
+      // Контрастные пиксельные указатели остаются читаемыми без свечения.
+      mk('ui/checkpointArrow', 13, 10, p => {
+        p.rect(4,0,5,5,'#fff5b0');
+        for (let i=0;i<7;i++) p.rect(i,3+i,13-2*i,1,i<5 ? '#ffda39' : '#ff9626');
+      });
+      mk('ui/checkpointDone', 13, 10, p => {
+        for (let i=0;i<4;i++) p.rect(i,3+i,3,3,'#b4ff5a');
+        for (let i=0;i<8;i++) p.rect(3+i,7-i,3,3,i>4 ? '#eeffc0' : '#78ff49');
+      });
       mk('obj/portal', 48, 50, (p) => portal(p, true), false);
       mk('obj/portal_off', 48, 50, (p) => portal(p, false), false);
       mk('obj/crate', 32, 26, crate);

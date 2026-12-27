@@ -130,7 +130,12 @@ GS.Synth = (() => {
     unlock,
     applyVolumes,
     get ctx() { return ctx; },
-    setMuted(m) { muted = m; if (master) master.gain.value = m ? 0 : 0.9; if (GS.Music && GS.Music.syncVolume) GS.Music.syncVolume(); },
+    setMuted(m) {
+      muted = m;
+      if (master) master.gain.value = m ? 0 : 0.9;
+      GS.Music?.syncVolume?.();
+      GS.syncSoundButton?.();
+    },
     get muted() { return muted; },
 
     shootCode() {

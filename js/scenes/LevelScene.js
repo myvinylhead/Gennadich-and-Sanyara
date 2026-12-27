@@ -117,7 +117,9 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     GS.PizzaArt.make(this);
     if (def.rhythm) { this.rhythm = new GS.RhythmDirector(this); this.objects.push(this.rhythm); }
     // Игроки и сущности из карты.
-    const spawn = this.L.spawns.find((s) => s.c === '@') || { x: 40, y: this.worldH - 64 };
+    const preview = GS.QUERY.checkpoint === '1' && def.id === 'level1'
+      ? this.L.spawns.find(s => s.c === 'S') : null;
+    const spawn = preview ? {x:preview.x-48,y:preview.y} : this.L.spawns.find((s) => s.c === '@') || { x: 40, y: this.worldH - 64 };
     this.checkpoint = { x: spawn.x, y: spawn.y };
     this.players = [];
     for (let i = 0; i < S.players; i++) {
@@ -127,7 +129,10 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     let signIndex = 0;
     const signs = this.L.spawns.filter((s) => s.c === 'T').sort((a, b) => a.x - b.x);
     signs.forEach((s) => { s.signIndex = signIndex++; });
-    this.L.spawns.forEach((s) => this.spawnFromMap(s));
+    this.L.spawns.forEach((s) => {
+      if (preview && s.c === 'h' && Math.abs(s.x - preview.x) < 160) return;
+      this.spawnFromMap(s);
+    });
     this.stats.coinsTotal = this.pickups.filter((p) => p.kind === 'coin').length;
     // Реликвии по порядку слева направо: TDD, CAVEMAN, DIAGNOSE (точки появления идут по строкам карты).
     this.objects.filter((o) => o instanceof GS.RelicPedestal).sort((a, b) => a.x - b.x)
@@ -147,12 +152,14 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     this.setupColliders();
 
     // Камера.
+    this.arenaFloor = null;
+    this.arenaPad = 0;
     GS.applyZoom();
     const cam = this.cameras.main;
-    cam.setBounds(0, 0, this.worldW, this.worldH);
+    if (def.boss !== 'max2') cam.setBounds(0, 0, this.worldW, this.worldH);
     cam.setRoundPixels(true);
     this.camTarget = new Phaser.Math.Vector2(spawn.x, spawn.y - 40);
-    cam.startFollow(this.camTarget, true, 0.12, 0.12);
+    if (!this.isBoss) cam.startFollow(this.camTarget, true, 0.12, 0.12);
     cam.setFollowOffset(0, 0);
     cam.fadeIn(400, 7, 5, 26);
     this.lookAhead = 0;
@@ -479,15 +486,13 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
       case 'cat': {
         GS.Synth.cat();
         this.stats.cat = true;
-        const first = !GS.Save.data.cats[this.def.id];
-        GS.Save.data.cats[this.def.id] = true;
-        GS.Save.write();
+        const result = GS.Save.collectCat(this.def.id);
         this.fx.burst(c.x, c.y, 24, ['y', 'w']);
         this.fx.ring(c.x, c.y, { color: 0xffd84a, to: 2.5 });
         this.addScore(2000);
         player.say('cat', { priority: true });
         if (this.stickers) this.stickers.show('cat', { force: true });
-        if (this.hud) this.hud.banner('СЕКРЕТ НАЙДЕН!', '#ffd84a', `ЗОЛОТЫЕ КОШКИ: ${GS.Save.catCount()} / 3${first && GS.Save.catCount() >= 3 ? ' — ЮРИЧ ОТКРЫТ!' : ''}`);
+        this.hud?.catFound(result);
         break;
       }
       default: break;
@@ -497,7 +502,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
   onCheckpoint(cp, player) {
     this.checkpoint = { x: cp.x + 20, y: cp.y };
     GS.Synth.checkpoint();
-    if (this.hud) this.hud.banner(this.def.checkpointTitle || 'ЧЕКПОИНТ', '#4fe03c', GS.util.pick(this.def.checkpointMsgs || GS.LINES.checkpointMsgs));
+    if (this.hud) this.hud.banner(this.def.checkpointTitle || 'ЧЕКПОИНТ АКТИВИРОВАН!', '#b4ff5a', GS.util.pick(this.def.checkpointMsgs || GS.LINES.checkpointMsgs));
     player.say('checkpoint', { weak: true });
     this.players.forEach((p) => {
       if (p.alive) p.heal(2);
@@ -635,6 +640,30 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
   }
 
   // ——— Босс ———
+  // Камера видит продолжение арены и самого босса за игровыми стенами.
+  // Дополнительный пол декоративный, физика остаётся в пределах 640 пикселей.
+  resizeArena(width) {
+    const pad = this.arenaPad = (width - GS.W) / 2;
+    this.cameras.main.setSize(width, GS.H).setScroll(-pad, this.worldH - GS.H);
+    this.bg.resize(width);
+    if (!this.arenaFloor && !pad) return;
+    if (!this.arenaFloor) {
+      this.arenaFloor = [];
+      const tiles = this.textures.get('tiles_core');
+      for (let row = 0; row < 2; row++) {
+        const frame = 'arena-floor-' + row;
+        if (!tiles.has(frame)) tiles.add(frame, 0, row ? 0 : 16, 0, 16, 16);
+        const y = this.worldH - 32 + row * 16;
+        for (const side of [0, 1]) {
+          this.arenaFloor.push(this.add.tileSprite(side * GS.W, y, 16, 16, 'tiles_core', frame)
+            .setOrigin(1 - side, 0).setDepth(2));
+        }
+      }
+    }
+    const span = 16 * Math.ceil((pad + 8) / 16);
+    for (const strip of this.arenaFloor) strip.setSize(span, 16);
+  }
+
   setupBoss() {
     this.floorY = this.worldH - 32;
     const s = this.bossSpawn || { x: this.worldW - 120, y: this.floorY };
@@ -664,7 +693,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
           steel.fillStyle(0xff6654).fillRect(x + 5, top + 9, 6, 2);
         }
       }
-      GS.extendScenery(this);
+      if (def.boss !== 'max2') GS.extendScenery(this);
     }
     this.enemySprites.add(this.boss.sprite);
     this.boss.sprite.enemy = { alive: true, get harmful() { return def.boss !== 'max2' || this.contact > 0; }, get contact() { return GS.level && GS.level.boss ? GS.level.boss.contact : 1; }, hit: (d, fx, src) => this.boss.hit(d, fx, src), get center() { return GS.level.boss.center; } };
@@ -750,6 +779,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     // Летающий босс (пицца) роняет артефакт на пол, наземный — оставляет на месте.
     a.baseY = this.def.bossFloats ? this.floorY - 30 : Math.min(y - 20, this.floorY - 30);
     this.tweens.add({ targets: a.sprite, y: a.baseY, duration: 600, ease: 'Bounce.out' });
+    if (this.boss instanceof GS.Max2 && this.boss.giant) return;
     this.players.forEach((p) => { if (p.alive) p.say(GS.util.pick(['ПОБЕДА!', 'ХРЮК ДА КОД!', 'ВСЁ ПОД КОНТРОЛЕМ!']), { priority: true }); });
   }
 
@@ -854,7 +884,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
   updateCamera(dt) {
     const cam = this.cameras.main;
     const alive = this.players.filter((p) => p.alive && !p.bubbleState);
-    if (this.isBoss) { cam.stopFollow(); cam.setScroll(0, this.worldH - GS.H); return; }
+    if (this.isBoss) { cam.stopFollow(); cam.setScroll(-this.arenaPad, this.worldH - GS.H); return; }
     if (!alive.length) return;
     const pts = alive.map((p) => (p.inMech ? p.inMech.center : p.center));
     const cx = pts.reduce((a, c) => a + c.x, 0) / pts.length;

@@ -1,0 +1,16 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "game",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "tools/devserver.py",
+        ".",
+        "snaps",
+        "8765"
+      ],
+      "port": 8765
+    }
+  ]
+}

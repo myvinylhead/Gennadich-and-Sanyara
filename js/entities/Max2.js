@@ -418,7 +418,7 @@ GS.Max2 = class Max2 {
     const x = this.stageX;
     this.place(x, this.startY + (floor - 24 - this.startY) * land);
     this.arenaShade = .24 * land * (1-e(5.6,1));
-    this.fx.setDepth(24).fillStyle(0x09051c,this.arenaShade).fillRect(0,0,GS.W,GS.H);
+    this.fx.setDepth(24).fillStyle(0x09051c,this.arenaShade).fillRect(-sc.arenaPad,0,GS.W+2*sc.arenaPad,sc.worldH);
     if (at(.77)) {
       sc.fx.puff(x + d*33,floor,9);
       GS.Synth.stomp();
@@ -495,10 +495,12 @@ GS.Max2 = class Max2 {
       const u = (t-4.93)/.66;
       const frame = Math.min(5,Math.floor(6*u));
       const nose = [25,24,24,23,17,19][frame];
-      const width = (143+48*u)/(220-nose);
+      // Запас за краем закрывает прямой срез спины при тряске камеры.
+      const bleed = (sc.arenaPad || 0) + 8;
+      const width = (143+48*u+bleed)/(220-nose);
       this.growing.setTexture('max2/step'+frame)
         .setScale(-d*width,(155+64*u)/232)
-        .setPosition(this.edge-4*d,floor);
+        .setPosition(this.edge-bleed*d,floor);
       if (at(5.22)) sc.fx.burst(this.edge+d*108,floor-90,12,['g','v','w']);
     } else {
       if (at(5.59)) {
@@ -667,7 +669,7 @@ GS.Max2 = class Max2 {
       this.giantPose({pitch:entry.pitch*(1-recoil)+15*roar-6*k,
         open:entry.open*(1-this.ease(t,0,.14))+roar,
         sink:entry.sink*(1-recoil)-12*roar, paw:entry.lift*(1-recoil)+28*k,
-        back:entry.back*(1-recoil)*(1-k)+24*recoil+255*k, shut:t<.19});
+        back:entry.back*(1-recoil)*(1-k)+24*recoil+(255+sc.arenaPad)*k, shut:t<.19});
       return;
     }
     if (!this.turned) {
@@ -682,10 +684,10 @@ GS.Max2 = class Max2 {
     // Когти показываются первыми. Туловище выходит только после паузы.
     const peek=this.ease(u,.58,.38), emerge=this.ease(u,1.40,.86);
     const plant=this.ease(u,1.03,.22);
-    const back=265*(1-emerge);
+    const back=(265+sc.arenaPad)*(1-emerge);
     this.giantPose({back,pitch:9*(1-emerge),open:.38*Math.sin(Math.PI*emerge),
       paw:(1-plant)*28+15*Math.sin(Math.PI*emerge)});
-    this.paw.x=-186*peek*(1-emerge);
+    this.paw.x=-(186+sc.arenaPad)*peek*(1-emerge);
     if (plant===1 && !entry.stamped) { this.stamp(); entry.stamped=true; }
     // Если герой остался у стены, лапа мягко вытесняет его, не раня.
     const margin=22+60*peek+171*emerge;
@@ -1166,52 +1168,40 @@ GS.Max2 = class Max2 {
     if (at(2.3)) { this.stamp(); sc.fx.puff(this.edge+this.facing*210,sc.floorY,18); }
     if (at(2.72)) GS.Synth.blip(1.5);
 
-    // Куб уже на полу. Силуэт гаснет, затем в обратном порядке идут шесть поз роста.
-    const d = this.facing, floor = sc.floorY, x = this.edge + d * 119;
-    if (t < 2.48) return;
-    const dim = e(2.48,.46);
-    this.giant.setAlpha(1 - dim);
-    if (at(2.48)) {
-      this.shrink = sc.add.image(x, floor, 'max2/step5').setOrigin(.5,1).setDepth(27);
-      sc.fx.ring(x,floor-86,{color:0xbaffec,to:3,ms:420});
+    // Обе позы делят одну траекторию от края арены до носа.
+    // Пока виден гигант, его спина остаётся за пределами кадра.
+    if (t < 2.32) return;
+    const d=this.facing, floor=sc.floorY;
+    const k=e(2.32,1.40), fold=e(2.52,.83), blend=e(2.98,.32);
+    const gap=10, sleepWidth=60; // Куб 17×17, спящий опоссум 60×22.
+    const reach=256+(gap+sleepWidth-256)*k;
+    const height=271*(1-fold)+94/260*(reach-gap)*fold;
+    this.giant.setScale(-d*reach/256,height/271)
+      .setPosition(this.edge+d*reach,floor-height).setAlpha(1-blend);
+    if (at(2.32)) {
+      sc.fx.ring(this.edge+d*110,floor-90,{color:0xbaffec,to:3,ms:420});
       GS.Synth.portal();
     }
-    if (t < 3.64) {
-      const k=e(2.76,.88);
-      this.shrink.setTexture('max2/step'+Math.round(5*(1-k)))
-        .setAlpha(dim).setScale(-d*(1.08-.66*k),1-.61*k);
-      if (Math.floor(t*15)!==Math.floor((t-dt)*15)) {
-        sc.fx.burst(x,floor-154+110*k,3,['w','v','g']);
-        GS.Synth.blip(1.65-k);
-      }
-      return;
-    }
-    if (at(3.64)) {
-      this.shrink.destroy();
+    if (t < 2.98) return;
+    if (at(2.98)) {
       this.arena.restore();
-      this.rig.setVisible(true).setDepth(28);
-      this.tail.setVisible(true);
-      this.rig.list.forEach(part=>part.clearTint());
+      sc.fx.puff(this.edge+d*92,floor,14);
+      sc.fx.burst(this.edge+d*92,floor-42,10,['w','v','g']);
+      // Опорная точка у хвоста одна и та же до конца сцены.
+      this.sleeper=sc.add.image(this.edge+d*gap,floor,'max2/sleep').setOrigin(1,1).setDepth(24);
     }
-    // Кувырок на спину. На слове «лёг» хвост выдаёт притворщика.
-    const roll=e(3.64,.52), hop=Math.sin(Math.PI*roll);
-    const flop=Math.sin(Math.PI*e(4.16,.33));
-    this.rig.setPosition(x+d*48*roll,floor-49*roll-68*hop-10*flop)
-      .setScale(-d*.78,.78-.09*flop).setAngle(d*180*roll);
-    this.tail.angle=12+24*Math.sin(t*16)*e(4.65,.25);
-    this.legs.forEach((leg,i)=>leg.angle=14*Math.sin(t*11+i*2));
-    if (at(4.16)) {
-      sc.fx.puff(this.rig.x,floor,10);
-      GS.Synth.stomp();
+    if (at(3.30)) this.giant.setVisible(false);
+    if (!this.resting) {
+      const size=(reach-gap)/260;
+      this.sleeper.setScale(-d*size,size).setAlpha(blend);
+      if (k===1) {
+        this.resting=true;
+        sc.tweens.add({targets:this.sleeper,scaleY:size+1/94,duration:1150,ease:'Sine.inOut',yoyo:true,repeat:-1});
+      }
     }
-    if (at(4.33)) {
-      const speaker={voice:.85,headPoint:()=>({x:this.rig.x,y:floor-69})};
-      sc.chatter.say(speaker,'Я НЕ ПРОИГРАЛ. Я ПРИЛЁГ.',{
-        priority:true, time:1.9, speaker:'МЕГА-ОПОССУМ', bg:0x301b49, color:'#fff3ae'
-      });
+    if (at(3.94)) {
+      sc.players.find(p=>p.alive)?.say('А ЭТОГО КУДА? МОЖЕТ, С СОБОЙ ВОЗЬМЁМ?',{priority:true,time:2.4});
     }
-    if (at(6.08)) sc.fx.burst(this.rig.x,floor-21,12,['w','v']);
-    this.rig.setAlpha(1-e(6.08,.25));
   }
 
   update(dt) {
@@ -1225,8 +1215,8 @@ GS.Max2 = class Max2 {
     if (this.phase < 3 && (this.transforming || (GS.QUERY.move === 'growth' && this.state === 'idle'))) this.beginGrowth();
     if (['bite','arena','laser','rage','victory'].includes(GS.QUERY.move) && this.state === 'idle' && !this.giant) {
       this.hp = this.maxHp/2;
-      this.facing = -1;
-      this.edge = GS.W;
+      this.facing = GS.QUERY.move === 'victory' && GS.QUERY.side === 'left' ? 1 : -1;
+      this.edge = this.facing === 1 ? 0 : GS.W;
       this.createGiant();
       this.startGiant();
       if (GS.QUERY.move==='rage') this.startCross(true);

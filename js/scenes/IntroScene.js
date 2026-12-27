@@ -7,6 +7,7 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
   constructor() { super('Intro'); }
 
   create() {
+    GS.Music.stop(0); // При повторном запуске из меню оставляем только звук интро.
     const W = GS.W, H = GS.H;
     this.cameras.main.setBackgroundColor('#07051a');
     this.phase = null;

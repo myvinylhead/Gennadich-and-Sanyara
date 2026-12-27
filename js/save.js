@@ -2,6 +2,7 @@
 // с запретом) — тогда игра просто живёт без сохранений.
 GS.Save = (() => {
   const KEY = 'gennadich-sanyara-save-v1';
+  const catStages = ['level1','level2','cdn','suno','pizza','church','space','boss'];
   const defaults = () => ({
     unlocked: 1,              // сколько этапов открыто (1 — только первый уровень)
     best: {},                 // лучшие времена по id уровня
@@ -29,15 +30,23 @@ GS.Save = (() => {
   } catch (e) { /* без сохранений */ }
 
   function write() {
-    if (GS.QUERY.move==='victory') return; // Просмотр финала не меняет рекорды кампании.
+    if (GS.QUERY.move==='victory' || GS.QUERY.checkpoint==='1') return; // Тестовые сцены не меняют сохранение.
     try { window.localStorage.setItem(KEY, JSON.stringify(data)); } catch (e) { /* без сохранений */ }
   }
 
   return {
     get data() { return data; },
     write,
-    catCount() { return Object.values(data.cats).filter(Boolean).length; },
-    yurichUnlocked() { return GS.DEBUG || this.catCount() >= 3 || data.finished; },
+    catGoal: 3,
+    catCount() { return catStages.filter(id => data.cats[id]).length; },
+    catProgress() { return this.catCount() + '/' + catStages.length; },
+    collectCat(id) {
+      if (!catStages.includes(id) || data.cats[id]) return 'repeat';
+      data.cats[id] = true;
+      write();
+      return !data.finished && this.catCount() === this.catGoal ? 'unlock' : 'new';
+    },
+    yurichUnlocked() { return GS.DEBUG || data.finished || this.catCount() >= this.catGoal; },
     recordLevel(id, time, rank, stageIndex) {
       if (!data.best[id] || time < data.best[id]) data.best[id] = time;
       const order = ['C', 'B', 'A', 'S'];

@@ -43,7 +43,7 @@ GS.ResultsScene = class ResultsScene extends Phaser.Scene {
       ['ХРЮЧЕВА ПОФИКШЕНО', () => `${Math.round(this.v[1])}`, st.kills],
       ['ПОРТАЛ-МОНЕТЫ', () => `${Math.round(this.v[2])} / ${st.coinsTotal}`, st.coins],
       ['РЕФАКТОРИНГОВ (СМЕРТЕЙ)', () => `${Math.round(this.v[3])}`, st.deaths],
-      ['ЗОЛОТАЯ КОШКА', () => (st.cat ? 'НАЙДЕНА!' : 'НЕ НАЙДЕНА'), 0],
+      ['СУСАЛЬНЫЕ КОШКИ', () => GS.Save.catProgress(), 0],
       ['ХАОС', () => `${Math.round(this.v[5])}%`, chaos],
       ['КОФЕ', () => `${Math.round(this.v[6])}%`, coffee],
       ['ПИЦЦА', () => '∞', 0],
@@ -53,7 +53,7 @@ GS.ResultsScene = class ResultsScene extends Phaser.Scene {
     this.texts = this.rows.map((r, i) => {
       const y = 72 + i * 15;
       const a = GS.text(this, 120, y, r[0], { color: '#e2e4f0' }).setAlpha(0);
-      const b = GS.text(this, 400, y, '', { color: i === 4 ? (st.cat ? '#ffd84a' : '#6a6a88') : '#ffd84a', origin: [1, 0] }).setAlpha(0);
+      const b = GS.text(this, 400, y, '', { color: '#ffd84a', origin: [1, 0] }).setAlpha(0);
       return [a, b];
     });
     this.reveal = 0;

@@ -66,21 +66,37 @@ GS.Checkpoint = class Checkpoint {
     this.scene = scene;
     this.x = x; this.y = y;
     this.active = false;
-    // Уровень может переодеть чекпоинт (в соборе — исповедальня).
-    this.tex = (scene.def && scene.def.checkpointTex) || ['obj/terminal_off', 'obj/terminal_on'];
-    this.sprite = scene.physics.add.image(x, y - 11, this.tex[0]).setDepth(12);
-    if (this.tex[0] !== 'obj/terminal_off') this.sprite.setOrigin(0.5, 1).setY(y);
-    this.sprite.body.setAllowGravity(false).setImmovable(true).setSize(20, 30);
-    this.sprite.owner = this;
+    const skin = scene.def.checkpointTex;
+    this.sprite = scene.add.image(x, y, skin ? skin[0] : 'obj/checkpoint').setOrigin(.5, 1).setDepth(12);
+    const top = y - this.sprite.height;
+    if (!skin) {
+      this.label = GS.text(scene, x, top + 10, 'GIT', {color:'#ffdc52', origin:[.5,.5], depth:13});
+    }
+    this.glow = scene.add.image(x, top + 10, 'glow/gold').setDepth(11)
+      .setBlendMode(Phaser.BlendModes.ADD).setScale(1.6).setAlpha(.46);
+    this.marker = scene.add.image(x, top - 12, 'ui/checkpointArrow').setDepth(13);
+    this.bob = scene.tweens.add({targets:this.marker, y:top-8, duration:550,
+      ease:'Sine.inOut', yoyo:true, repeat:-1});
   }
   activate(player) {
     if (this.active) return;
     this.active = true;
-    this.sprite.setTexture(this.tex[1]);
-    this.scene.onCheckpoint(this, player);
-    this.scene.fx.ring(this.x, this.y - 14, { color: 0x4fe03c, to: 2 });
-    this.scene.fx.code(this.x, this.y - 22, 6);
-    this.glow = this.scene.add.image(this.x, this.y - 16, 'glow/green').setDepth(11).setBlendMode(Phaser.BlendModes.ADD).setAlpha(0.6);
+    const sc = this.scene;
+    this.bob.stop();
+    if (this.label) {
+      this.label.setVisible(false);
+      this.marker.setTexture('ui/checkpointDone').setY(this.glow.y).setScale(.5);
+      sc.tweens.add({targets:this.marker, scale:1, duration:220, ease:'Quad.out'});
+    } else {
+      this.sprite.setTexture(sc.def.checkpointTex[1]);
+      this.marker.setVisible(false);
+    }
+    this.glow.setTexture('glow/green').setAlpha(.85).setScale(2.4);
+    sc.tweens.add({targets:this.glow, alpha:.5, scale:1.6, duration:600, ease:'Quad.out'});
+    sc.onCheckpoint(this, player);
+    sc.fx.ring(this.x, this.glow.y, {color:0xb4ff5a, to:3.3, ms:520});
+    sc.fx.burst(this.x, this.glow.y, 14, ['g','w','y']);
+    sc.fx.code(this.x, this.glow.y, 6);
   }
 };
 

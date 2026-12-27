@@ -826,14 +826,12 @@ GS.ShmupScene = class ShmupScene extends Phaser.Scene {
       case 'cat': {
         GS.Synth.cat();
         this.stats.cat = true;
-        const first = !GS.Save.data.cats[this.def.id];
-        GS.Save.data.cats[this.def.id] = true;
-        GS.Save.write();
+        const result = GS.Save.collectCat(this.def.id);
         this.fx.burst(x, y, 24, ['y', 'w']);
         this.fx.ring(x, y, { color: 0xffd84a, to: 2.5 });
         p.say('cat', { priority: true });
         if (this.stickers) this.stickers.show('cat', { force: true });
-        if (this.hud) this.hud.banner('СЕКРЕТ НАЙДЕН!', '#ffd84a', `ЗОЛОТЫЕ КОШКИ: ${GS.Save.catCount()} / 3${first && GS.Save.catCount() >= 3 ? ' — ЮРИЧ ОТКРЫТ!' : ''}`);
+        this.hud?.catFound(result);
         break;
       }
       default: break;

@@ -62,7 +62,7 @@ GS.Stickers = class Stickers {
     // в пиксель-арте ломают линии в лесенку. Наклон — только пока стикер летит.
     const w = img.displayWidth, h = img.displayHeight;
     const tx = (right ? GS.W - 10 - w : 10) + w / 2;
-    const ty = GS.H - 14 - h + h / 2;
+    const ty = this.top ? 14 + h / 2 : GS.H - 14 - h / 2;
     img.setPosition(right ? GS.W + w : -w, ty).setAngle(right ? 12 : -12);
     this.current = img;
     this.since = 0;

@@ -40,7 +40,13 @@ GS.Music = (() => {
     if (!F || (GS.Synth && GS.Synth.muted)) return 0;
     return GS.util.clamp(GS.Save.data.settings.music * 0.5 * (F.vol ?? 1) * fileDuck, 0, 1);
   }
-  function syncVolume() { if (fileAudio && !fileFade) fileAudio.volume = fileVol(); }
+  function syncVolume() {
+    if (fileAudio) {
+      fileAudio.muted = GS.Synth.muted;
+      fileAudio.volume = fileVol();
+    }
+    if (fileFade) fileFade.a.muted = GS.Synth.muted;
+  }
   function stopFile(fade = 0) {
     if (fileFade) { clearInterval(fileFade.id); fileFade.a.pause(); fileFade = null; }
     const a = fileAudio;
@@ -61,7 +67,7 @@ GS.Music = (() => {
     const a = new Audio(src);
     a.loop = true;
     fileAudio = a; fileName = name;
-    a.volume = fileVol();
+    syncVolume();
     // Файл не загрузился — помечаем и играем синтез.
     a.onerror = () => {
       broken[src] = true;

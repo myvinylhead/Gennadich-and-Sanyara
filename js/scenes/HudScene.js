@@ -19,7 +19,8 @@ GS.HudScene = class HudScene extends Phaser.Scene {
     this.timeTxt = GS.text(this, cx - 12, 27, '0:00', { color: '#e2e4f0' });
     this.skullIcon = this.add.image(cx + 34, 30, 'ui/skull');
     this.deathTxt = GS.text(this, cx + 40, 27, '0', { color: '#e2e4f0' });
-    this.catIcon = this.add.image(cx + 66, 30, GS.Save.data.cats[L.def.id] ? 'ui/cat' : 'ui/catOff');
+    this.catTxt = GS.text(this, cx + 52, 27, GS.Save.catProgress(), { color: '#ffd84a' });
+    this.catIcon = this.add.image(cx + 45, 30, GS.Save.data.cats[L.def.id] ? 'ui/cat' : 'ui/catOff');
 
     this.comboTxt = GS.text(this, GS.W - 8, 52, '', { color: '#ffd84a', origin: [1, 0], scale: 2 });
     this.comboTxt.setAlpha(0);
@@ -38,7 +39,7 @@ GS.HudScene = class HudScene extends Phaser.Scene {
 
   makePanel(p, i) {
     const right = i === 1;
-    const x = right ? GS.W - 136 : 4;
+    const x = right ? GS.W - 136 - (GS.Touch ? 0 : 46) : 4;
     const color = p.cfg.color;
     const portrait = this.add.image(x + (right ? 117 : 15), 18, `portrait/${p.hero}_open`);
     const name = GS.text(this, x + (right ? 102 : 30), 5, `P${i + 1} ${p.cfg.name}`, { color, origin: [right ? 1 : 0, 0] });
@@ -53,6 +54,16 @@ GS.HudScene = class HudScene extends Phaser.Scene {
     this.tweens.killTweensOf([this.bannerTitle, this.bannerSub]);
     this.tweens.add({ targets: this.bannerTitle, scale: 2, duration: 260, ease: 'Back.out' });
     this.tweens.add({ targets: [this.bannerTitle, this.bannerSub], alpha: 0, delay: 2200, duration: 400 });
+  }
+
+  catFound(result) {
+    this.catTxt.setText(GS.Save.catProgress());
+    if (result === 'unlock') {
+      this.banner('ЮРИЧ ОТКРЫТ!', '#b4ff5a', `СОБРАНО ${GS.Save.catGoal} СУСАЛЬНЫЕ КОШКИ`);
+    } else {
+      this.banner(result === 'repeat' ? 'УЖЕ В КОЛЛЕКЦИИ' : 'СУСАЛЬНАЯ КОШКА!', '#ffd84a',
+        'СОБРАНО: ' + GS.Save.catProgress());
+    }
   }
 
   setCombo(n) {
