@@ -109,9 +109,7 @@ GS.Shots = class Shots {
 
   explode(x, y, r = 26, dmg = 1) {
     const sc = this.scene;
-    sc.fx.ring(x, y, { color: 0xff8a2a, to: 1.8, ms: 260 });
-    sc.fx.burst(x, y, 14, ['o', 'y', 'r']);
-    sc.fx.smoke(x, y, 4);
+    sc.fx.blast(x, y, r ? r / 36 : .7);
     sc.fx.shake(140, 2);
     GS.Synth.explosion();
     sc.players.forEach((pl) => {

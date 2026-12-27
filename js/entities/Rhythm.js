@@ -194,7 +194,7 @@ GS.FalseNote = class FalseNote extends GS.Enemy {
   onDeath() {
     const c = this.center;
     GS.Synth.bug();
-    this.scene.fx.burst(c.x, c.y, 8, ['p', 'v']);
+    this.scene.fx.play('notes', c.x, c.y, .8);
     this.scene.fx.pop(c.x, c.y - 8, GS.util.pick(GS.LINES.enemy.falseNote), { color: '#ff9af0' });
     this.vanish();
   }
@@ -333,7 +333,7 @@ GS.MuteGhost = class MuteGhost extends GS.Enemy {
   onDeath() {
     const c = this.center;
     GS.Synth.portal();
-    this.scene.fx.burst(c.x, c.y, 10, ['w', 'c']);
+    this.scene.fx.play('notes', c.x, c.y);
     this.scene.fx.pop(c.x, c.y - 8, 'ЗВУК ВЕРНУЛСЯ!', { color: '#8cf2ff' });
     this.zone.clear();
     this.vanish();

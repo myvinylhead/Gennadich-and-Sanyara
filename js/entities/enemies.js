@@ -53,12 +53,21 @@ GS.Enemy = class Enemy {
 
   onDeath() {
     const c = this.center;
-    GS.Synth.squeal();
-    GS.Synth.splat();
-    this.scene.fx.goo(c.x, c.y, 10);
-    this.scene.fx.burst(c.x, c.y, 10, ['p', 'w']);
-    this.scene.fx.ring(c.x, c.y, { color: 0xff7ab8, to: 1.4, ms: 220 });
-    this.scene.fx.pop(c.x, c.y - 10, GS.util.pick(GS.LINES.enemy.death), { color: '#ffa8cf' });
+    const kind = this.cfg.defeat || 'splash';
+    const fx = this.scene.fx;
+    if (kind === 'blast') {
+      fx.blast(c.x, c.y, .78);
+      GS.Synth.explosion();
+    } else {
+      fx.play(kind, c.x, c.y, this.rig?.baseScale > 1 ? 1.4 : 1, this.facing < 0, 27);
+      if (kind === 'pages') GS.Synth.popupClose();
+      else if (kind === 'notes') GS.Synth.note(79);
+      else GS.Synth.squeal();
+      if (kind === 'splash') GS.Synth.splat();
+    }
+    if (kind === 'splash' || kind === 'feathers') {
+      fx.pop(c.x, c.y - 10, GS.util.pick(GS.LINES.enemy.death), { color: '#ffa8cf' });
+    }
     this.scene.fx.hitstop(30);
     this.vanish();
   }
@@ -330,7 +339,7 @@ GS.Bug = class Bug extends GS.Enemy {
   onDeath() {
     const c = this.center;
     GS.Synth.bug();
-    this.scene.fx.burst(c.x, c.y, 8, ['g', 'c', 'v']);
+    this.scene.fx.play('error', c.x, c.y, .6);
     this.scene.fx.pop(c.x, c.y - 6, GS.util.pick(GS.LINES.enemy.bug), { color: '#8cf2ff' });
     this.vanish();
   }
@@ -451,8 +460,7 @@ GS.Popup = class Popup extends GS.Enemy {
   onDeath() {
     const c = this.center;
     GS.Synth.popupClose();
-    this.scene.fx.burst(c.x, c.y, 14, ['w', 'c', 'v']);
-    this.scene.fx.ring(c.x, c.y, { color: 0x8cf2ff, to: 1.6 });
+    this.scene.fx.play('error', c.x, c.y);
     this.scene.tweens.add({ targets: this.view, scaleY: 0, scaleX: 1.3, duration: 120, onComplete: () => this.destroy() });
   }
   update(dt) {

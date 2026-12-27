@@ -33,7 +33,7 @@
   };
 
   const scenes = [
-    GS.BootScene, GS.RigLabScene, GS.IntroScene, GS.TitleScene, GS.SelectScene, GS.StoryScene, GS.LevelScene,
+    GS.BootScene, GS.RigLabScene, GS.FxLabScene, GS.IntroScene, GS.TitleScene, GS.SelectScene, GS.StoryScene, GS.LevelScene,
     GS.ShmupScene, GS.RhythmScene, GS.HudScene, GS.PauseScene, GS.ResultsScene, GS.EndingScene,
   ].filter(Boolean);
 

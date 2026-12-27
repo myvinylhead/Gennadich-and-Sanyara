@@ -94,7 +94,7 @@ GS.ResultsScene = class ResultsScene extends Phaser.Scene {
     if (this.reveal >= this.rows.length && !this.stamped && this.t > this.rows.length * 0.35 + 0.4) {
       this.stamped = true;
       this.rankTxt.setAlpha(1).setScale(16);
-      this.tweens.add({ targets: this.rankTxt, scale: 8, angle: -8, duration: 250, ease: 'Quad.in', onComplete: () => { this.cameras.main.shake(200, 0.01); GS.Synth.explosion(); } });
+      this.tweens.add({ targets: this.rankTxt, scale: 8, angle: -8, duration: 250, ease: 'Quad.in', onComplete: () => { GS.cameraShake(this, 200, 0.01); GS.Synth.explosion(); } });
       this.tweens.add({ targets: [this.rankSub, this.next], alpha: 1, delay: 400, duration: 300 });
       if (this.record) GS.text(this, 505, 156, 'НОВЫЙ РЕКОРД!', { color: '#ff7ab8', origin: [0.5, 0.5] });
       this.stickers.show(this.rank === 'S' || this.rank === 'A' ? 'win' : 'respawn', { force: true });

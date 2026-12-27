@@ -93,7 +93,7 @@ GS.Player = class Player {
     return mv.ghostWin ? el >= mv.ghostWin[0] && el <= mv.ghostWin[1] : this.poseT > 0.1;
   }
 
-  get canBeHit() { return !(this.scene.boss && this.scene.boss.transforming) && this.alive && !this.bubbleState && this.invuln <= 0 && this.dashT <= 0 && !this.inMech; }
+  get canBeHit() { return this.scene.state !== 'won' && !(this.scene.boss && this.scene.boss.transforming) && this.alive && !this.bubbleState && this.invuln <= 0 && this.dashT <= 0 && !this.inMech; }
   get center() { return this.body.center; }
 
   headPoint() {
@@ -109,6 +109,7 @@ GS.Player = class Player {
 
   // ——— Основной цикл ———
   update(dt, inp) {
+    if (this.exiting) return;
     const T = GS.TUNING.player;
     const b = this.body;
     if (this.inMech) { this.inMech.update(dt, inp); this.syncRig(dt, true); return; }
@@ -129,7 +130,6 @@ GS.Player = class Player {
     this.chainT -= dt;
     if (this.relic) {
       this.relicT -= dt;
-      if (this.relic === 'tdd' && Math.random() < 0.3) this.scene.fx.sparks(this.center.x + GS.util.rand(-8, 8), this.center.y + GS.util.rand(-12, 8), 1, this.tddGreen ? 0x4fe03c : 0xff5a4a);
       if (this.relicT <= 0) { this.relic = null; this.scene.fx.pop(this.center.x, this.center.y - 30, 'СКИЛЛ ЗАКОНЧИЛСЯ', { color: '#a8acc4' }); }
     }
     this.recoil = Math.max(0, this.recoil - dt * 20);
@@ -163,6 +163,14 @@ GS.Player = class Player {
       const target = (boosted && dir >= 0 ? 1 : dir) * speed;
       if (boosted && Math.random() < 0.6) this.scene.fx.sparks(b.center.x - 8, b.center.y + GS.util.rand(-10, 10), 1, 0x8cf2ff);
       const accel = this.onGround ? (dir ? T.accelGround : T.decelGround) : T.accelAir;
+      // Торможение: пятка оставляет след в сторону, откуда прибежал герой.
+      if (this.onGround && !boosted && !this.slashing && Math.abs(b.velocity.x) > T.runSpeed * .8 &&
+          target * b.velocity.x <= 0 && !(this.skidT > 0) && !this.scene.frozenInput) {
+        this.skidT = .12;
+        this.skidDir = Math.sign(b.velocity.x);
+        this.scene.fx.play('skid', b.center.x, b.bottom, 1, this.skidDir < 0, 27);
+        GS.Synth.step();
+      }
       b.velocity.x = GS.util.approach(b.velocity.x, target, accel * dt);
     }
 
@@ -208,8 +216,11 @@ GS.Player = class Player {
       const drop = b.bottom - (this.apexY ?? b.bottom);
       const hard = drop > 150 && !!this.rig.clips.land_hard; // выше двойного прыжка Юрича (~130)
       this.rig.squash(hard ? 1.35 : 1.2, hard ? 0.7 : 0.82);
-      this.scene.fx.puff(b.center.x, b.bottom, hard ? 8 : 3);
-      if (hard) this.scene.fx.shake(90, 1.5);
+      this.scene.fx.puff(b.center.x, b.bottom, hard ? 4 : 2);
+      if (hard) {
+        for (const flip of [true, false]) this.scene.fx.play('skid', b.center.x, b.bottom, 1.45, flip, 27);
+        this.scene.fx.shake(90, 1.5);
+      }
       this.landClip = hard ? 'land_hard' : 'land';
       this.landT = hard ? this.rig.clips.land_hard.dur : 0.14;
       this.flipT = 0;
@@ -252,16 +263,21 @@ GS.Player = class Player {
 
     // ——— Выбор клипа ———
     this.chooseClip(dt, inp, dir, stunned);
+    if (this.skidT > 0) this.skidT -= dt;
+    const lean = this.onGround && this.skidT > 0 && this.aimT <= 0 && this.dashT <= 0 && !stunned && !this.posing
+      ? -this.skidDir * this.facing * Math.sin(Math.PI * this.skidT / .12) : 0;
+    this.rig.addPos.hipsX = Math.round(2 * lean);
+    this.rig.addPos.hipsY = Math.round(Math.abs(lean) * 2);
 
     // Неуязвимость — мигание.
-    this.rig.alpha = this.invuln > 0 && this.dashT <= 0 && Math.floor(this.invuln * 14) % 2 === 0 ? 0.3 : 1;
+    this.rig.alpha = this.invuln > 0 && this.dashT <= 0 && !this.scene.fx.transfers.has(this.rig) && Math.floor(this.invuln * 14) % 2 === 0 ? 0.3 : 1;
 
     this.syncRig(dt);
 
     if (this.wantFire) this.fire();
 
     // Падение в пропасть.
-    if (b.top > this.scene.worldH + 20) this.fellInPit();
+    if (this.scene.state === 'play' && b.top > this.scene.worldH + 20) this.fellInPit();
   }
 
   chooseClip(dt, inp, dir, stunned) {
@@ -280,6 +296,13 @@ GS.Player = class Player {
       r.timeScale = 1;
       r.eyesOverride = null; r.mouthOverride = null;
       r.ik.armF = null; r.ik.armB = null; r.worldRot.gun = null;
+      return;
+    }
+    if (r.clipName === 'respawn' && !r.clipDone && !busy && !moving && !stunned && !this.posing && this.dashT <= 0) {
+      this.armed = false;
+      r.timeScale = 1;
+      r.showSlot('gun', false);
+      r.ik.armF = r.ik.armB = r.worldRot.gun = null;
       return;
     }
     if (this.dashT > 0) { clip = (this.dashMove && this.dashMove.clip) || 'dash'; this.armed = false; }
@@ -363,6 +386,14 @@ GS.Player = class Player {
     this.rig.tick(dt);
     this.shieldImg.setVisible(this.shield && !hidden && this.alive).setPosition(Math.round(this.rig.x), Math.round(this.rig.y - 26));
     if (this.shield) this.shieldImg.setAlpha(0.85 + Math.sin(this.scene.time.now / 120) * 0.15);
+    if (this.relic && !this.aura) this.aura = this.scene.add.graphics().setDepth(32);
+    if (this.aura) {
+      this.aura.clear();
+      if (this.relic && this.alive && !hidden) {
+        this.aura.setPosition(this.rig.x, this.rig.y - 25);
+        GS.drawRelic(this.aura, this.relic, this.relicT, this.tddGreen);
+      }
+    }
   }
 
   muzzle() {
@@ -390,7 +421,7 @@ GS.Player = class Player {
     const shot = this.scene.shots.firePlayer(this, kind, m.x, m.y, dx, dy, { hue: this.hue % 3 });
     // CAVEMAN: вдвое сильнее и крупнее.
     if (shot && this.relic === 'caveman') { shot.damage *= 2; shot.setScale(2); }
-    const mv = GS.move('shot');
+    const mv = GS.shotMotion(this.hero);
     this.recoil = mv.push;
     this.kick = mv.kick * GS.DEG;
     this.bodyKick = mv.body;
@@ -488,9 +519,10 @@ GS.Player = class Player {
     if (this.shield) {
       this.shield = false;
       this.invuln = 0.8;
-      GS.Synth.shield();
-      this.scene.fx.burst(this.center.x, this.center.y, 12, ['v', 'w']);
-      this.scene.fx.ring(this.center.x, this.center.y - 6, { color: 0xb08cff, to: 1.6 });
+      this.shieldImg.setVisible(false);
+      GS.Synth.shatter();
+      const left = fromX === null ? this.facing < 0 : fromX < this.center.x;
+      this.scene.fx.play('shatter', this.center.x, this.body.bottom - 26, 1, left);
       return true;
     }
     this.hp -= amount;
@@ -559,12 +591,16 @@ GS.Player = class Player {
     this.body.reset(this.lastSafe.x, this.lastSafe.y - GS.TUNING.player.bodyH / 2 - 2);
     this.invuln = 1.2;
     this.rig.play('respawn', { restart: true });
+    this.scene.fx.transfer(this.rig, GS.hex(this.cfg.color));
     this.say('ОЙ. ЭТО БЫЛ НЕ ПОЛ.', { priority: true });
   }
 
   die(fell = false) {
     if (!this.alive) return;
     this.alive = false;
+    this.scene.fx.endTransfer(this.rig);
+    this.shieldImg.setVisible(false);
+    if (this.aura) this.aura.clear();
     this.hp = 0;
     this.deadT = 0;
     this.dashT = 0;
@@ -668,16 +704,21 @@ GS.Player = class Player {
     GS.unspinRig(this.rig);
     this.rig.setVisible(true);
     this.rig.play('respawn', { restart: true });
+    this.rig.setPosition(Math.round(x), Math.round(y)).setAlpha(1);
+    this.rig.eyesOverride = this.rig.mouthOverride = null;
+    this.posing = null;
+    this.flipT = this.skidT = this.aimT = 0;
     this.lastSafe = { x, y };
     GS.Synth.respawn();
-    this.scene.fx.ring(x, y - 16, { color: 0x4fe03c, to: 2.2 });
-    this.scene.fx.burst(x, y - 16, 12, ['g', 'w', 'v']);
+    this.scene.fx.transfer(this.rig, GS.hex(this.cfg.color));
     this.say('respawn', { priority: true });
   }
 
   heal(n) { this.hp = Math.min(this.maxHp, this.hp + n); }
 
   destroy() {
+    this.scene.fx.endTransfer(this.rig);
+    if (this.aura) this.aura.destroy();
     this.rig.destroy();
     this.sprite.destroy();
     this.shieldImg.destroy();

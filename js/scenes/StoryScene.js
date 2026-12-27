@@ -72,7 +72,7 @@ GS.StoryScene = class StoryScene extends Phaser.Scene {
     } else { this.portrait.setVisible(false); this.txt.x = 20; this.name.x = 20; }
     this.txt.setText('');
     if (who === 'o' && this.storyKey === 'ending') GS.Synth.blip(1.7);
-    else if (who === 'o') { this.cameras.main.shake(400, 0.006); GS.Synth.roar(); }
+    else if (who === 'o') { GS.cameraShake(this, 400, 0.006); GS.Synth.roar(); }
     this.drawBox();
   }
 

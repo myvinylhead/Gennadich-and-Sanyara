@@ -57,7 +57,7 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
     GS.Synth.quack();
     const d = this.gateRig.boneWorld('handF');
     this.quackText(d.x + 34, d.y - 24, true);
-    this.cameras.main.shake(120, 0.004);
+    GS.cameraShake(this, 120, 0.004);
     this.tweens.add({ targets: this.gateObjs, alpha: 0, delay: 300, duration: 300 });
     this.time.delayedCall(700, () => {
       this.gateObjs.forEach((o) => o.destroy());
@@ -142,8 +142,8 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
     const now = this.time.now - this.splashAt;
     this.letters.forEach((L) => { L.at = now; });
     GS.Synth.thunder();
-    this.cameras.main.flash(150, 220, 255, 230);
-    this.cameras.main.shake(280, 0.012);
+    GS.screenFlash(this, 150, 0xdcffe6, 1);
+    GS.cameraShake(this, 280, 0.012);
     this.tweens.add({ targets: this.glow, scale: 7, duration: 600, ease: 'Cubic.out' });
     // Молния: три перерисовки с новым изломом, потом гаснет.
     const g = this.add.graphics().setBlendMode(Phaser.BlendModes.ADD);
@@ -165,7 +165,7 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
       if (this.phase !== 'splash') return;
       this.games.setAlpha(1).setScale(6);
       GS.Synth.logo();
-      this.tweens.add({ targets: this.games, scale: 2, duration: 200, ease: 'Back.out', onComplete: () => this.cameras.main.shake(90, 0.005) });
+      this.tweens.add({ targets: this.games, scale: 2, duration: 200, ease: 'Back.out', onComplete: () => GS.cameraShake(this, 90, 0.005) });
     });
     this.tweens.add({ targets: this.presents, alpha: 1, delay: 800, duration: 400 });
     this.arcT = 0.5;

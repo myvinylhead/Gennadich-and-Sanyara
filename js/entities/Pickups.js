@@ -155,8 +155,7 @@ GS.MechCrate = class MechCrate {
     this.glow.destroy();
     this.label.destroy();
     const sc = this.scene;
-    sc.fx.burst(this.sprite.x, this.sprite.y, 20, ['o', 'y', 'w']);
-    sc.fx.smoke(this.sprite.x, this.sprite.y, 6);
+    sc.fx.blast(this.sprite.x, this.sprite.y, .85);
     sc.fx.shake(200, 3);
     GS.Synth.explosion();
     this.sprite.destroy();

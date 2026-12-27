@@ -167,9 +167,7 @@ GS.Mech = class Mech {
     const sc = this.scene;
     const p = this.player;
     const c = this.center;
-    sc.fx.burst(c.x, c.y, 30, ['o', 'y', 'w']);
-    sc.fx.smoke(c.x, c.y, 10);
-    sc.fx.ring(c.x, c.y, { color: 0xffb03a, to: 3 });
+    sc.fx.blast(c.x, c.y, 1.5);
     GS.Synth.explosion(true);
     sc.fx.shake(300, 5);
     // Детали меха разлетаются.

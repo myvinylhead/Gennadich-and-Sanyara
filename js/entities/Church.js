@@ -161,7 +161,8 @@ GS.SummaryPillar = class SummaryPillar extends GS.Enemy {
   onDeath() {
     const c = this.center;
     GS.Synth.explosion();
-    this.scene.fx.burst(c.x, c.y, 16, ['w', 'y']);
+    this.scene.fx.play('pages', c.x, c.y, 1.25);
+    this.scene.fx.burst(c.x, c.y, 6, ['w', 'y']);
     this.scene.fx.pop(c.x, c.y - 30, 'САММАРИ ГОТОВО', { color: '#f2e2b0' });
     if (this.room) this.room.compact();
     this.vanish();
@@ -740,7 +741,8 @@ GS.ArchbishopBoss = class ArchbishopBoss {
     const sc = this.scene;
     this.state = 'dead';
     sc.fx.flash(400, 0xf2e2b0, 0.9);
-    sc.fx.burst(this.x, this.y, 50, ['w', 'y', 'o']);
+    sc.fx.blast(this.x, this.y, 1.36);
+    sc.fx.play('pages', this.x, this.y, 2.3, false, 29);
     sc.fx.ring(this.x, this.y, { color: 0xffd84a, to: 5, ms: 600 });
     GS.Synth.explosion(true);
     this.gfx.destroy(); this.warn.destroy(); this.title.destroy();

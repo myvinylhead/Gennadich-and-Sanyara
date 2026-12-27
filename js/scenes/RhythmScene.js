@@ -356,7 +356,7 @@ GS.RhythmScene = class RhythmScene extends Phaser.Scene {
     if (!this.bigBot) { this.bot.setTintFill(0xffffff); this.time.delayedCall(60, () => this.bot.clearTint()); }
     if (this.boss.hp <= 0 && this.boss.alive) {
       this.boss.alive = false;
-      this.fx.burst(this.bot.x, this.bot.y - 40, 30, ['o', 'y', 'w']);
+      this.fx.blast(this.bot.x, this.bot.y - 40, 1.45);
       this.fx.ring(this.bot.x, this.bot.y - 40, { color: 0xffd84a, to: 4, ms: 500 });
       GS.Synth.explosion();
       if (this.hud) this.hud.banner('ПРЕТЕНЗИЯ ОТОЗВАНА!', '#ffd84a', 'ДОИГРАЙ ТРЕК ДО КОНЦА');

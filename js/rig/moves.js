@@ -46,6 +46,13 @@ GS.moveIndex = (kind) => {
   return typeof saved === 'number' && m.variants[saved] ? saved : m.def;
 };
 GS.move = (kind) => GS.MOVES[kind].variants[GS.moveIndex(kind)];
+// Режим выбирается в шоуруме. «Палитра» легче, у Юрича сильнее подброс ствола.
+GS.shotMotion = (hero) => {
+  const m = GS.move('shot');
+  if (!m.kick || hero === 'gennadich') return m;
+  const k = hero === 'sanyara' ? .65 : 1.36;
+  return { ...m, kick: m.kick * k, push: m.push * k, body: Math.round(m.body * k) };
+};
 GS.setMove = (kind, i) => {
   const s = GS.Save.data.settings;
   s.moves2 = { ...(s.moves2 || {}), [kind]: i };

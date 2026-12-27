@@ -131,7 +131,7 @@ GS.RigLabMoves = class RigLabMoves {
       rig.baseScale = 2;
       rig.setDepth(10);
       const dummy = add(sc.add.image(targetX, floor, 'lab/dummy').setOrigin(0.5, 1).setScale(2).setDepth(5).setVisible(kind === 'blasters'));
-      const col = { show: kind, hero, H, v: GS.move('shot'), rig, dummy, heroX, targetX, floor, x0, colW, t: 0, x: 0, y: 0, vx: 0, vy: 0,
+      const col = { show: kind, hero, H, v: GS.shotMotion(hero), rig, dummy, heroX, targetX, floor, x0, colW, t: 0, x: 0, y: 0, vx: 0, vy: 0,
         freeze: 0, shake: 0, wob: 0, wobV: 0, flash: 0, kick: 0, recoil: 0, bodyKickT: 0, shotT: 0, hue: 0, bullets: [],
         gfx: add(sc.add.graphics().setDepth(12)) };
       // Бластер в руках — как в игре: целится при стрельбе, иначе держит у бедра.

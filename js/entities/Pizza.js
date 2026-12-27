@@ -263,7 +263,8 @@ GS.PineappleHeretic = class PineappleHeretic extends GS.Enemy {
   onDeath() {
     const c = this.center;
     GS.Synth.splat();
-    this.scene.fx.burst(c.x, c.y, 10, ['y', 'g']);
+    this.scene.fx.play('cheese', c.x, c.y);
+    this.scene.fx.burst(c.x, c.y, 4, ['g']);
     this.scene.fx.pop(c.x, c.y - 10, GS.util.pick(GS.LINES.enemy.heretic), { color: '#ffd84a' });
     this.vanish();
   }
@@ -308,7 +309,7 @@ GS.OliveDrone = class OliveDrone extends GS.Enemy {
   onDeath() {
     const c = this.center;
     GS.Synth.bug();
-    this.scene.fx.burst(c.x, c.y, 6, ['w', 'r']);
+    this.scene.fx.play('splash', c.x, c.y, .45);
     this.vanish();
   }
   update(dt) {
@@ -352,7 +353,7 @@ GS.CheeseSlime = class CheeseSlime extends GS.Enemy {
   onDeath(fromX) {
     const c = this.center;
     GS.Synth.splat();
-    this.scene.fx.burst(c.x, c.y, 8, ['y']);
+    this.scene.fx.play('cheese', c.x, c.y, this.small ? .6 : 1, false, 19);
     if (!this.small) {
       this.scene.fx.pop(c.x, c.y - 10, 'ДЕЛЮСЬ!', { color: '#ffd84a' });
       [-1, 1].forEach((s) => {
@@ -883,7 +884,8 @@ GS.PizzaBoss = class PizzaBoss {
     const sc = this.scene;
     this.state = 'dead';
     sc.fx.flash(400, 0xffd84a, 0.9);
-    sc.fx.burst(this.x, this.y, 50, ['y', 'r', 'o', 'w']);
+    sc.fx.blast(this.x, this.y, 1.65);
+    sc.fx.play('cheese', this.x, this.y, 2.4, false, 29);
     sc.fx.ring(this.x, this.y, { color: 0xffd84a, to: 5, ms: 600 });
     GS.Synth.explosion(true);
     this.gfx.destroy(); this.face.destroy(); this.warn.destroy();

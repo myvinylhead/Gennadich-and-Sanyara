@@ -79,7 +79,7 @@ GS.EndingScene = class EndingScene extends Phaser.Scene {
     if (done) this.scroll.y = -this.scrollH + GS.H / 2;
     if ((this.controls.sys.confirm || this.controls.sys.back) && !this.leaving && (done || this.controls.sys.back)) {
       this.leaving = true;
-      this.cameras.main.fadeOut(500, 0, 0, 0);
+      GS.sceneExit(this, 'crt', 500);
       this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Title'));
     }
   }

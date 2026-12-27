@@ -6,6 +6,8 @@ global.window=global;
 global.Phaser={Scene:class {},BlendModes:{ADD:1}};
 function load(name){vm.runInThisContext(fs.readFileSync('js/'+name+'.js','utf8'),{filename:name});}
 load('core');
+GS.Save = {data:{settings:{shake:1,flashes:1}}};
+load('fx/fx');
 GS.IMAGE_DATA={};
 for(const name of ['data/ending','data/lines','art/font','entities/enemies','entities/Max2','entities/MaxArena','entities/Pickups','scenes/LevelScene','scenes/ResultsScene','scenes/StoryScene']) load(name);
 GS.TILES={ONEWAY:100};
@@ -24,7 +26,7 @@ function view(x=0,y=0,key='') {
     setScale(x,y=x){assert(Number.isFinite(x+y));return this;},
     destroy(){assert(!this.gone);this.gone=true;}
   };
-  for (const method of 'setOrigin setDepth setVisible setAlpha setTint clearTint setBlendMode clear fillStyle fillPoints fillTriangle fillRect fillCircle fillEllipse setSize setVelocity setAllowGravity setImmovable setVelocityX reset updateFromGameObject setText setY'.split(' ')) v[method]=function(){return this;};
+  for (const method of 'setScrollFactor setOrigin setDepth setVisible setAlpha setTint clearTint setBlendMode clear fillStyle fillPoints fillTriangle fillRect fillCircle fillEllipse setSize setVelocity setAllowGravity setImmovable setVelocityX reset updateFromGameObject setText setY'.split(' ')) v[method]=function(){return this;};
   return v;
 }
 function sprite(x,y,key) {

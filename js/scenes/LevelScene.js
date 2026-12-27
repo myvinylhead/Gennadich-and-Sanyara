@@ -610,16 +610,25 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
     this.fx.flash(300, 0xb4ff5a, 0.4);
     const stats = { ...this.stats, stage: this.stage, levelId: this.def.id, name: this.def.name, par: this.def.parTime, players: this.players.length };
     if (this.exit && !this.isBoss) {
-      // Героев засасывает в портал.
+      // После победной позы каждый герой рассыпается в поток к порталу.
       this.players.forEach((p, i) => {
         this.time.delayedCall(900 + i * 150, () => {
+          const rig = p.inMech ? p.inMech.rig : p.rig;
+          if (!rig.visible && !p.bubbleState) return;
+          p.exiting = true;
+          p.body.enable = false;
+          if (p.inMech) p.inMech.sprite.body.enable = false;
+          if (p.bubbleImg) p.bubbleImg.setVisible(false);
+          p.shieldImg.setVisible(false);
+          if (p.aura) p.aura.clear();
+          rig.setAlpha(1);
           GS.Synth.portal();
-          this.tweens.add({ targets: p.rig, x: this.exit.img.x, y: this.exit.img.y + 10, duration: 700, ease: 'Quad.in', onUpdate: () => { p.rig.squashX = p.rig.squashY = Math.max(0.05, p.rig.squashX * 0.95); } });
+          this.fx.transfer(rig, GS.hex(p.cfg.color), this.exit.img);
         });
       });
     }
     this.time.delayedCall(2200, () => {
-      this.cameras.main.fadeOut(400, 7, 5, 26);
+      GS.sceneExit(this, 'pixels', 400);
       // Студия SUNO заканчивается гитар-дуэлью — итоги покажет она.
       this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(this.def.duel ? 'Rhythm' : 'Results', stats));
     });
@@ -777,7 +786,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
       }
       p.update(dt, inp);
       if (inp.super && this.team >= GS.TUNING.team.max) this.performSuper(p);
-      if (p.alive && !p.inMech && !p.bubbleState) this.checkHazards(p);
+      if (this.state === 'play' && p.alive && !p.inMech && !p.bubbleState) this.checkHazards(p);
     });
 
     // Враги далеко за кадром «спят»: не думают и не рисуются.
@@ -813,7 +822,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
 
     // Чекпоинты, портал, ящик меха.
     this.players.forEach((p) => {
-      if (!p.alive || p.bubbleState) return;
+      if (this.state !== 'play' || !p.alive || p.bubbleState) return;
       const c = p.inMech ? p.inMech.center : p.center;
       this.checkpoints.forEach((cp) => { if (!cp.active && Math.abs(cp.x - c.x) < 14 && Math.abs(cp.y - 14 - c.y) < 30) cp.activate(p); });
       if (this.exit && this.exit.open && Math.abs(this.exit.img.x - c.x) < 18 && Math.abs(this.exit.img.y - c.y) < 30) this.completeLevel(p);

@@ -179,8 +179,7 @@ GS.Ship = class Ship {
     this.power = Math.max(1, this.power - 1);
     sc.stats.deaths++;
     GS.Synth.explosion(true);
-    sc.fx.burst(this.x, this.y, 24, ['w', 'v', 'g']);
-    sc.fx.ring(this.x, this.y, { color: 0xffb03a, to: 3, ms: 400 });
+    sc.fx.blast(this.x, this.y, 1.22);
     sc.fx.shake(300, 5);
     this.img.setVisible(false);
     this.flames.forEach((f) => f.setVisible(false));
@@ -254,9 +253,7 @@ GS.SpaceEnemy = class SpaceEnemy {
     const sc = this.scene;
     GS.Synth.squeal();
     GS.Synth.splat();
-    sc.fx.goo(this.x, this.y, 8);
-    sc.fx.burst(this.x, this.y, 10, ['p', 'w']);
-    sc.fx.ring(this.x, this.y, { color: 0xff7ab8, to: 1.4, ms: 220 });
+    sc.fx.play(this.kind === 'rooster' || this.kind === 'flyer' ? 'feathers' : 'splash', this.x, this.y, .8, false, 19);
     if (Math.random() < 0.35) sc.fx.pop(this.x, this.y - 10, GS.util.pick(GS.LINES.enemy.death), { color: '#ffa8cf' });
   }
 
@@ -348,8 +345,7 @@ GS.SpaceRock = class extends GS.SpaceEnemy {
   boom() {
     const sc = this.scene;
     GS.Synth.explosion(false);
-    sc.fx.burst(this.x, this.y, 8, ['w']);
-    sc.fx.smoke(this.x, this.y, 3);
+    sc.fx.blast(this.x, this.y, this.kind === 'bigrock' ? 1 : .55);
   }
   update(dt) { this.view.rotation += this.spin * dt; this.sync(dt); }
 };
@@ -363,6 +359,10 @@ GS.SpaceTurret = class extends GS.SpaceEnemy {
     this.fireT = 1.4;
     this.rot = 0;
     this.drops = 'coin3';
+  }
+  boom() {
+    GS.Synth.explosion();
+    this.scene.fx.blast(this.x, this.y, .9);
   }
   update(dt) {
     const s = this;
@@ -396,7 +396,7 @@ GS.SpacePopup = class extends GS.SpaceEnemy {
   boom() {
     const sc = this.scene;
     GS.Synth.popupClose();
-    sc.fx.burst(this.x, this.y, 12, ['w', 'v']);
+    sc.fx.play('error', this.x, this.y);
     sc.fx.pop(this.x, this.y - 10, 'ЗАКРЫТО', { color: '#8cf2ff' });
   }
   update(dt) {
@@ -486,7 +486,10 @@ GS.SpaceScout = class extends GS.SpaceEnemy {
     sc.fx.shake(700, 6);
     this.rig.play('run');
     sc.chatter.say(this, 'ВСТРЕТИМСЯ В ЯДРЕ, ЛЮБИМЧИКИ!', { priority: true, color: '#ff5a4a' });
-    for (let i = 0; i < 8; i++) sc.time.delayedCall(i * 140, () => { sc.fx.burst(this.x + GS.util.rand(-30, 30), this.y + GS.util.rand(-10, 30), 10, ['w', 'v']); GS.Synth.explosion(false); });
+    for (let i = 0; i < 8; i++) sc.time.delayedCall(i * 140, () => {
+      sc.fx.blast(this.x + GS.util.rand(-30, 30), this.y + GS.util.rand(-10, 30), i === 7 ? 1.4 : .7);
+      GS.Synth.explosion(false);
+    });
     sc.time.delayedCall(1800, () => sc.completeLevel());
   }
   update(dt) {
@@ -917,7 +920,7 @@ GS.ShmupScene = class ShmupScene extends Phaser.Scene {
     // Корабли уходят вверх за край экрана.
     this.players.forEach((p, i) => this.time.delayedCall(900 + i * 150, () => { p.won = true; GS.Synth.dash(); }));
     this.time.delayedCall(2600, () => {
-      this.cameras.main.fadeOut(400, 6, 4, 26);
+      GS.sceneExit(this, 'pixels', 400);
       this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('Results', stats));
     });
   }
@@ -1037,7 +1040,7 @@ GS.ShmupScene = class ShmupScene extends Phaser.Scene {
         if (Math.abs(s.x - e.x) < e.r + 3 && Math.abs(s.y - ey) < e.r + 6) {
           e.hit(s.dmg);
           this.stats.hits++;
-          this.fx.sparks(s.x, s.y - 4, 2, s.owner.S.spark);
+          this.fx.impact(s.x, s.y - 4, s.vx, s.vy, s.owner.S.spark, false);
           s.img.destroy();
           return false;
         }

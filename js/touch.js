@@ -86,6 +86,7 @@ GS.Touch = (() => {
         for(let l=0;l<4;l++) button('lane'+l,l);
         ids=['super','pause']; break;
       case 'Story': ids=['next','skip']; break;
+      case 'FxLab': ids=[]; break; // Шоурум управляется касаниями в самом холсте.
       case 'Ending': ids=['exit']; break;
       case 'Results': ids=['next']; break;
       default: ids=['left','right','up','down','ok',mode==='Pause'?'resume':'back'];

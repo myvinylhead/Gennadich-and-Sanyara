@@ -31,7 +31,7 @@ GS.PauseScene = class PauseScene extends Phaser.Scene {
     this.menu = new GS.Menu(this, GS.W / 2, 110, [
       { label: 'ПРОДОЛЖИТЬ', action: () => this.resume() },
       { label: 'С ЧЕКПОИНТА', action: () => { this.resume(); const L = GS.level; if (L) { L.players.forEach((p) => { if (p.alive) p.die(); }); } } },
-      { label: 'НАСТРОЙКИ', action: () => { this.menu.destroy(); this.menu = new GS.Menu(this, GS.W / 2, 104, GS.settingsItems(() => this.buildMain()), { gap: 14, controls: this.controls }); } },
+      { label: 'НАСТРОЙКИ', action: () => { this.menu.destroy(); this.menu = new GS.Menu(this, GS.W / 2, 94, GS.settingsItems(() => this.buildMain()), { gap: 12, controls: this.controls }); } },
       { label: 'В ГЛАВНОЕ МЕНЮ', action: () => this.toTitle() },
     ], { gap: 16, controls: this.controls });
   }

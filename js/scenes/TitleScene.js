@@ -65,6 +65,16 @@ GS.settingsItems = (onBack) => {
   const BOSSES = [['old', 'СТАРЫЙ'], ['max', 'МЕГА'], ['mama', 'МАМА'], ['max2', 'ГИГАНТ']];
   const bossLabel = () => `ФИНАЛЬНЫЙ БОСС: ${(BOSSES.find((b) => b[0] === S.finalBoss) || BOSSES[1])[1]}`;
   const themeLabel = () => { const v = GS.Music.variants('theme').find((x) => x.id === GS.Music.variant('theme')); return `ТЕМА МЕНЮ: ${v ? v.name : '—'}`; };
+  const intensity = (key, title) => {
+    const label = () => title + ': ' + (S[key] ? pct(S[key]) : 'ВЫКЛ');
+    const change = (d, menu) => {
+      const levels = [0, .5, 1];
+      S[key] = levels[(levels.indexOf(S[key]) + d + levels.length) % levels.length];
+      GS.Save.write();
+      menu.label(menu.index, label());
+    };
+    return { label: label(), change, action: m => change(1, m) };
+  };
   const items = [
     { label: `МУЗЫКА: ${pct(S.music)}`, change: (d, m) => { S.music = GS.util.clamp(Math.round((S.music + d * 0.1) * 10) / 10, 0, 1); GS.Synth.applyVolumes(); GS.Save.write(); m.label(0, `МУЗЫКА: ${pct(S.music)}`); } },
     { label: `ЗВУК: ${pct(S.sfx)}`, change: (d, m) => { S.sfx = GS.util.clamp(Math.round((S.sfx + d * 0.1) * 10) / 10, 0, 1); GS.Synth.applyVolumes(); GS.Save.write(); m.label(1, `ЗВУК: ${pct(S.sfx)}`); GS.Synth.coin(); } },
@@ -83,6 +93,8 @@ GS.settingsItems = (onBack) => {
       GS.Save.write();
       m.label(4, bossLabel());
     } },
+    intensity('shake', 'ТРЯСКА КАМЕРЫ'),
+    intensity('flashes', 'ВСПЫШКИ ЭКРАНА'),
     { label: 'ПОЛНЫЙ ЭКРАН', action: () => { const sc = GS.game.scale; if (sc.isFullscreen) sc.stopFullscreen(); else sc.startFullscreen(); } },
     { label: 'НАЗАД', action: onBack },
   ];
@@ -191,6 +203,7 @@ GS.TitleScene = class TitleScene extends Phaser.Scene {
       { label: 'НАСТРОЙКИ', action: () => this.buildSettings() },
       { label: 'ИНТРО', action: () => this.go('Intro') },
       { label: 'ШОУРУМ АТАК', action: () => this.go('RigLab') },
+      { label: 'ШОУРУМ ЭФФЕКТОВ', action: () => this.go('FxLab') },
     ];
     this.menu = new GS.Menu(this, GS.W / 2, 186, items, { gap: 15, controls: this.controls });
     this.drawButton();
@@ -198,7 +211,7 @@ GS.TitleScene = class TitleScene extends Phaser.Scene {
 
   buildSettings() {
     this.menu.destroy();
-    this.menu = new GS.Menu(this, GS.W / 2, 176, GS.settingsItems(() => this.buildMain()), { gap: 15, controls: this.controls });
+    this.menu = new GS.Menu(this, GS.W / 2, 180, GS.settingsItems(() => this.buildMain()), { gap: 13, controls: this.controls });
     this.button.clear();
   }
 
@@ -211,7 +224,7 @@ GS.TitleScene = class TitleScene extends Phaser.Scene {
   go(scene, data) {
     if (this.leaving) return;
     this.leaving = true;
-    this.cameras.main.fadeOut(300, 7, 5, 26);
+    GS.sceneExit(this, 'glitch', 300);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(scene, data));
   }
 

@@ -102,15 +102,15 @@ GS.TUNING = {
 
   enemies: {
     hopper: { hp: 3, score: 100, hopEvery: 1.3, hopVX: 70, hopVY: 230, aggro: 260 },
-    flyer: { hp: 2, score: 120, speed: 40, fireEvery: 2.6, shotSpeed: 120, aggro: 300 },
-    grenadier: { hp: 6, score: 200, fireEvery: 2.3, aggro: 330 },
+    flyer: { defeat: 'feathers', hp: 2, score: 120, speed: 40, fireEvery: 2.6, shotSpeed: 120, aggro: 300 },
+    grenadier: { defeat: 'blast', hp: 6, score: 200, fireEvery: 2.3, aggro: 330 },
     bug: { hp: 1, score: 40, speed: 70 },
     sleeper: { hp: 14, score: 400, wakeTime: 1.0, wakeRange: 56 },
     popup: { hp: 5, score: 150, speed: 26, fireEvery: 2.8, aggro: 320 },
-    rooster: { hp: 9, score: 300, chargeSpeed: 230, sight: 220, stun: 1.2 },
+    rooster: { defeat: 'feathers', hp: 9, score: 300, chargeSpeed: 230, sight: 220, stun: 1.2 },
     // «Студия SUNO».
     falseNote: { hp: 2, score: 120, aggro: 300, shotSpeed: 110 },
-    autotune: { hp: 4, score: 200, aggro: 260, speed: 150, jumpV: 300 },
+    autotune: { defeat: 'notes', hp: 4, score: 200, aggro: 260, speed: 150, jumpV: 300 },
     copyright: { hp: 6, score: 300, aggro: 320, speed: 50, shotSpeed: 110 },
     mute: { hp: 4, score: 200, aggro: 280, speed: 22, r: 78 },
     // «Пицца-вселенная».
@@ -120,11 +120,11 @@ GS.TUNING = {
     slimeSmall: { hp: 1.5, score: 60, aggro: 240, hopEvery: 0.8, hopVX: 90, hopVY: 170 },
     courier: { hp: 6, score: 300, sight: 240, chargeSpeed: 230, stun: 1 },
     // «Церковь Святого Покока».
-    fanatic: { hp: 4, score: 150, aggro: 280, throwEvery: 2.4, shotSpeed: 120, tail: 4 },
-    acolyte: { hp: 5, score: 200, aggro: 260, speed: 32 },
-    tokenizer: { hp: 6, score: 220, aggro: 280, tokenSpeed: 130 },
-    choir: { hp: 7, score: 250, hymnEvery: 1.6, r: 110 },
-    inquisitor: { hp: 5, score: 250, aggro: 300, askEvery: 1.2 },
+    fanatic: { defeat: 'pages', hp: 4, score: 150, aggro: 280, throwEvery: 2.4, shotSpeed: 120, tail: 4 },
+    acolyte: { defeat: 'pages', hp: 5, score: 200, aggro: 260, speed: 32 },
+    tokenizer: { defeat: 'pages', hp: 6, score: 220, aggro: 280, tokenSpeed: 130 },
+    choir: { defeat: 'notes', hp: 7, score: 250, hymnEvery: 1.6, r: 110 },
+    inquisitor: { defeat: 'pages', hp: 5, score: 250, aggro: 300, askEvery: 1.2 },
     pillar: { hp: 18, score: 100 },
   },
 

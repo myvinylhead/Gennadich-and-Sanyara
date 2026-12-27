@@ -198,6 +198,13 @@ GS.Synth = (() => {
       tone({ freq: 440, slideTo: 150, type: 'square', dur: 0.25, vol: 0.05 });
     },
     shield() { tone({ freq: 1500, slideTo: 600, type: 'triangle', dur: 0.2, vol: 0.12 }); },
+    shatter() {
+      if (!gate('shatter', .065)) return;
+      noise({ dur: .075, freq: 3400, freqTo: 1200, vol: .08 });
+      [1860, 2480, 1395, 930].forEach((freq, i) => tone({
+        freq, slideTo: freq * .86, type: 'triangle', dur: .135, vol: .065, delay: i * .031,
+      }));
+    },
     die() {
       // Грустный тромбон «ва-ва-ва-ваааа».
       [392, 370, 349, 330].forEach((f, i) => tone({ freq: f, slideTo: i === 3 ? 260 : f * 0.97, type: 'sawtooth', dur: i === 3 ? 0.7 : 0.22, vol: 0.09, delay: i * 0.25, vibrato: i === 3 ? 8 : 0, vibRate: 6 }));

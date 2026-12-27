@@ -47,6 +47,7 @@ GS.BootScene = class BootScene extends Phaser.Scene {
       this.scene.start('Story',{story:'ending',next:{scene:'Title',data:{}}});
       return;
     }
+    if (q.fx || q.lab === 'fx') { this.scene.start('FxLab'); return; }
     if (q.lab) { this.scene.start('RigLab'); return; }
     // ?duel=1 — сразу гитар-дуэль студии SUNO.
     if (q.duel) {

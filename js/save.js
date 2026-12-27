@@ -12,7 +12,7 @@ GS.Save = (() => {
     // crisp: false — «пиксели во весь экран» (по умолчанию), true — чёткие, только целое увеличение.
     // menuTheme — музыка меню: 'v2' / 'v1' — каверы из Suno (media/music), 'old' — старый синтез.
     // finalBoss — кто ждёт в «Ядре нейросети» (для теста): 'old' / 'max' / 'mama' / 'max2'.
-    settings: { music: 0.55, sfx: 0.8, crisp: false, view2: true, menuTheme: 'v2', finalBoss: 'max2', bossDefaultV2: true },
+    settings: { music: 0.55, sfx: 0.8, shake: 1, flashes: 1, crisp: false, view2: true, menuTheme: 'v2', finalBoss: 'max2', bossDefaultV2: true },
   });
 
   let data = defaults();
