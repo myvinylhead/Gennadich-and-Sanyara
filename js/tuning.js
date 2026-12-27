@@ -66,7 +66,7 @@ GS.TUNING = {
   // «Церковь Святого Покока»: контекстное окно, скиллы-реликвии; босс-свиток.
   church: { wallSpeed: 16, minGap: 120, pillarRoom: 40, compactPush: 56, relicTime: 10, tddRate: 1.5 },
   archbishop: { hp: 190, coopMul: 1.4, w: 70, h: 96, every: [2.2, 1.9, 1.5] },
-  pizzaBoss: { radius: 72, slices: 8, sliceHp: 22, coopMul: 1.4, phase2: 5, phase3: 2, spin: [0.5, 1.0, -1.5], every: [2.0, 1.85, 1.55] },
+  pizzaBoss: { radius: 72, slices: 8, sliceHp: 22, coopMul: 1.4, phase2: 5, phase3: 2, spin: [0.5, 1.0, -1.5], every: [2.0, 2.4, 2.7] },
   // Все ноты мелодии (minGap: 1), но прощающие правила: широкие окна, мягкие промахи, лишние нажатия не наказываются,
   // для победы нужно доиграть трек и добить копирайт-бота.
   duel: {

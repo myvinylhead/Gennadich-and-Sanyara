@@ -158,27 +158,28 @@ html.mobile { touch-action:none; overscroll-behavior:none; -webkit-text-size-adj
 /* Пиксельный джойстик: геометрия касания прежняя, меняется только рисунок. */
 #pad .stick {
   box-sizing:border-box; border:0; border-radius:0;
-  clip-path:polygon(0 16px,4px 16px,4px 8px,8px 8px,8px 4px,16px 4px,16px 0,
-    calc(100% - 16px) 0,calc(100% - 16px) 4px,calc(100% - 8px) 4px,
-    calc(100% - 8px) 8px,calc(100% - 4px) 8px,calc(100% - 4px) 16px,
-    100% 16px,100% calc(100% - 16px),calc(100% - 4px) calc(100% - 16px),
-    calc(100% - 4px) calc(100% - 8px),calc(100% - 8px) calc(100% - 8px),
-    calc(100% - 8px) calc(100% - 4px),calc(100% - 16px) calc(100% - 4px),
-    calc(100% - 16px) 100%,16px 100%,16px calc(100% - 4px),
-    8px calc(100% - 4px),8px calc(100% - 8px),4px calc(100% - 8px),
-    4px calc(100% - 16px),0 calc(100% - 16px));
+  --pixel-circle:polygon(
+    40% 0,60% 0,60% 3%,70% 3%,70% 7%,78% 7%,78% 12%,84% 12%,
+    84% 18%,89% 18%,89% 25%,93% 25%,93% 33%,97% 33%,97% 42%,
+    100% 42%,100% 58%,97% 58%,97% 67%,93% 67%,93% 75%,89% 75%,
+    89% 82%,84% 82%,84% 88%,78% 88%,78% 93%,70% 93%,70% 97%,
+    60% 97%,60% 100%,40% 100%,40% 97%,30% 97%,30% 93%,22% 93%,
+    22% 88%,16% 88%,16% 82%,11% 82%,11% 75%,7% 75%,7% 67%,
+    3% 67%,3% 58%,0 58%,0 42%,3% 42%,3% 33%,7% 33%,7% 25%,
+    11% 25%,11% 18%,16% 18%,16% 12%,22% 12%,22% 7%,30% 7%,30% 3%,40% 3%);
+  clip-path:var(--pixel-circle); opacity:.75;
   background:#8d6bd2; box-shadow:none;
 }
 #pad .stick::before {
   content:""; position:absolute; inset:4px; pointer-events:none;
-  clip-path:inherit; background:#100c2b; opacity:.96;
+  clip-path:var(--pixel-circle); background:#100c2b; opacity:.96;
 }
 #pad .stick i {
   position:relative; z-index:1; width:40%; height:40%; border:0; border-radius:0;
-  clip-path:var(--corner); background:#b08cff;
+  clip-path:var(--pixel-circle); background:#b08cff;
   box-shadow:inset 0 5px #e2d5ff,inset 0 -7px #63439f;
 }
-#pad .stick.on {background:#d1baff}
+#pad .stick.on {background:#d1baff;opacity:1}
 
 /* В портретной ориентации системные кнопки стоят вместе над игрой. */
 @media (orientation:portrait) {

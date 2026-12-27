@@ -453,7 +453,7 @@ GS.PizzaBoss = class PizzaBoss {
     this.rot = 0;
     this.spin = 0;
     this.n = B.slices;
-    this.sliceHp = B.sliceHp * (scene.players.length > 1 ? B.coopMul : 1);
+    this.sliceHp = B.sliceHp * (GS.Touch ? 0.82 : 1) * (scene.players.length > 1 ? B.coopMul : 1);
     this.slices = new Array(this.n).fill(true);
     this.lastHit = 0;
     this.maxHp = this.sliceHp * this.n;
@@ -632,7 +632,7 @@ GS.PizzaBoss = class PizzaBoss {
   // Веер: несколько прицельных залпов оливок с промежутком — уходить вбок.
   fan(waves, n) {
     for (let w = 0; w < waves; w++) {
-      this.scene.time.delayedCall(w * 260, () => {
+      this.scene.time.delayedCall(w * 340, () => {
         if (!this.alive) return;
         const p = this.target();
         const base = p ? Math.atan2(p.center.y - this.y, p.center.x - this.x) : Math.PI / 2;
@@ -667,7 +667,7 @@ GS.PizzaBoss = class PizzaBoss {
   updateCutters(dt) {
     const sc = this.scene;
     const y = sc.floorY - 11;
-    const speed = this.phase === 3 ? 230 : 180;
+    const speed = this.phase === 3 ? 185 : 165;
     this.cutters.forEach((c) => {
       if (c.warn > 0) {
         c.warn -= dt;
@@ -709,11 +709,11 @@ GS.PizzaBoss = class PizzaBoss {
     let a = GS.util.pick(pool.filter((x) => x !== this.lastAttack));
     this.lastAttack = a;
     if (a === 'spiral') this.spiral(ph === 1 ? 12 : 16, ph === 1 ? 85 : 95);
-    else if (a === 'fan') this.fan(ph === 1 ? 2 : 3, ph === 3 ? 7 : 5);
-    else if (a === 'ring') this.ring(ph === 3 ? 20 : 18, 90);
-    else if (a === 'cutter') this.cutter();
-    else if (a === 'stream') { this.streamA = this.rot; this.streamDir = Math.random() < 0.5 ? -1 : 1; this.streamEmit = 0; this.setState('stream', 2.0); return; }
-    else if (a === 'rain') this.cheeseRain(ph === 1 ? 8 : ph === 2 ? 9 : 10);
+    else if (a === 'fan') this.fan(2, 5);
+    else if (a === 'ring') this.ring(ph === 3 ? 14 : 16, 85);
+    else if (a === 'cutter') { this.cutter(); this.setState('idle', 3.8); return; }
+    else if (a === 'stream') { this.streamA = this.rot; this.streamDir = Math.random() < 0.5 ? -1 : 1; this.streamEmit = 0; this.setState('stream', 1.6); return; }
+    else if (a === 'rain') this.cheeseRain(ph === 1 ? 8 : ph === 2 ? 8 : 7);
     else if (a === 'lob') this.lob(ph);
     else if (a === 'slam') {
       const p = this.target();
@@ -721,7 +721,7 @@ GS.PizzaBoss = class PizzaBoss {
       this.setState('slamWarn', 0.8);
       return;
     }
-    this.setState('idle', GS.TUNING.pizzaBoss.every[ph - 1]);
+    this.setState('idle', GS.TUNING.pizzaBoss.every[ph - 1] + (GS.Touch && ph > 1 ? 0.35 : 0));
   }
 
   // ——— Цикл ———
@@ -741,13 +741,13 @@ GS.PizzaBoss = class PizzaBoss {
     const floorTop = sc.floorY;
     // Плавает по арене — под ним не постоишь; с каждой фазой шире и быстрее.
     const ph = this.phase - 1;
-    let tx = this.homeX + Math.sin(this.t * [0.45, 0.6, 0.8][ph]) * [90, 150, 170][ph];
+    let tx = this.homeX + Math.sin(this.t * [0.45, 0.55, 0.65][ph]) * [90, 135, 145][ph];
     let ty = this.homeY + Math.sin(this.t * 1.3) * 6 + (ph ? Math.sin(this.t * 0.9) * 14 : 0);
     // В 3-й фазе между атаками — одиночные прицельные оливки.
-    if (this.phase === 3 && (this.state === 'idle' || this.state === 'stream')) {
+    if (this.phase === 3 && this.state === 'idle') {
       this.drizzleT -= dt;
       if (this.drizzleT <= 0) {
-        this.drizzleT = 1.25;
+        this.drizzleT = 1.8;
         const p = this.target();
         if (p) { const a = Math.atan2(p.center.y - this.y, p.center.x - this.x); sc.shots.fireEnemy('olive', this.x + Math.cos(a) * this.R * 0.8, this.y + Math.sin(a) * this.R * 0.8, Math.cos(a) * 120, Math.sin(a) * 120); }
       }
@@ -767,7 +767,7 @@ GS.PizzaBoss = class PizzaBoss {
         this.streamA += this.streamDir * dt * 2.3;
         this.streamEmit -= dt;
         if (this.streamEmit <= 0) {
-          this.streamEmit = 0.18;
+          this.streamEmit = 0.24;
           const arms = 2;
           for (let k = 0; k < arms; k++) {
             const a = this.streamA + k / arms * Math.PI * 2;
@@ -775,7 +775,7 @@ GS.PizzaBoss = class PizzaBoss {
           }
           if (Math.random() < 0.3) GS.Synth.blip(1.3);
         }
-        if (this.stateT <= 0) this.setState('idle', B.every[this.phase - 1]);
+        if (this.stateT <= 0) this.setState('idle', B.every[this.phase - 1] + (GS.Touch && this.phase > 1 ? 0.35 : 0));
         break;
       }
       case 'roar':
@@ -804,7 +804,7 @@ GS.PizzaBoss = class PizzaBoss {
         break;
       case 'slamUp':
         tx = this.slamX; ty = this.stateT > 0.45 ? floorTop - this.R + 6 : this.homeY;
-        if (this.stateT <= 0) { this.contact = 1; this.setState('idle', B.every[this.phase - 1]); }
+        if (this.stateT <= 0) { this.contact = 1; this.setState('idle', B.every[this.phase - 1] + (GS.Touch && this.phase > 1 ? 0.35 : 0)); }
         break;
       case 'dying':
         if (Math.random() < 0.5) sc.fx.burst(this.x + GS.util.rand(-30, 30), this.y + GS.util.rand(-30, 30), 2, ['y', 'r', 'o']);
