@@ -13,6 +13,7 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
     this.phase = null;
     this.video = null;
     this.hint = null;
+    this.videoGate = null;
     this.left = false;
     this.stars = this.add.tileSprite(0, 0, W, H, 'bg/stars1').setOrigin(0).setAlpha(0.5);
     GS.extendMenu(this, this.stars);
@@ -249,9 +250,35 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
     setTimeout(() => { if (this.hint) this.hint.style.opacity = '0.65'; }, 800);
     v.addEventListener('ended', () => this.finish());
     v.addEventListener('error', () => this.finish());
-    const p = v.play();
-    // Если браузер не дал играть со звуком — хотя бы без звука, а не пропуск.
-    if (p && p.catch) p.catch(() => { v.muted = true; v.play().catch(() => this.finish()); });
+    const start = () => {
+      if (this.left || this.video !== v) return;
+      v.muted = GS.Synth.muted;
+      const p = v.play();
+      if (p?.then) p.then(() => {
+        this.videoGate?.remove();
+        this.videoGate = null;
+      }).catch(() => this.showVideoGate(start));
+    };
+    // На телефоне запуск звукового видео привязываем к отдельному касанию.
+    if (GS.Touch && !v.muted && v.volume > 0) this.showVideoGate(start);
+    else start();
+  }
+
+  showVideoGate(start) {
+    if (this.left || !this.video || this.videoGate) return;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = '▶ СМОТРЕТЬ СО ЗВУКОМ';
+    button.setAttribute('aria-label', 'Запустить вступительный ролик со звуком');
+    button.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:22;'
+      + 'min-height:56px;padding:12px 18px;border:3px solid #b08cff;background:#1d1445;color:#b4ff5a;'
+      + 'font:bold 16px/1.3 monospace;white-space:nowrap;touch-action:manipulation;cursor:pointer';
+    button.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); start(); });
+    button.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); start(); }
+    });
+    document.body.append(button);
+    this.videoGate = button;
   }
 
   finish(skipped = false) {
@@ -270,6 +297,7 @@ GS.IntroScene = class IntroScene extends Phaser.Scene {
   }
 
   removeVideo() {
+    if (this.videoGate) { this.videoGate.remove(); this.videoGate = null; }
     if (this.video) { this.video.pause(); this.video.removeAttribute('src'); this.video.load(); this.video.remove(); this.video = null; }
     if (this.hint) { this.hint.remove(); this.hint = null; }
   }
