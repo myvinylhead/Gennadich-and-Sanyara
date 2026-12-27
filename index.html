@@ -174,7 +174,7 @@
       };
       const onError = e => { if (e.target instanceof HTMLScriptElement || e.target instanceof HTMLLinkElement && e.target.rel === 'stylesheet') fail(); };
       window.addEventListener('error', onError, true);
-      const timeout = setTimeout(() => { loader.querySelector('button').hidden = false; }, 30000);
+      const timeout = setTimeout(fail, 45000);
       window.addEventListener('game-load-error', fail);
       window.addEventListener('game-ready', () => {
         clearTimeout(timeout);
@@ -265,7 +265,7 @@
   <script src="js/level/churchboss.js"></script>
   <script src="js/level/boss.js"></script>
   <script src="js/level/space.js"></script>
-  <script src="js/scenes/BootScene.js?v=load32"></script>
+  <script src="js/scenes/BootScene.js?v=load36"></script>
   <script src="js/scenes/FxLabScene.js"></script>
   <script src="js/scenes/RigLabMoves.js"></script>
   <script src="js/scenes/RigLabScene.js"></script>

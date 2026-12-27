@@ -4,28 +4,40 @@ GS.Images = {
     const data = GS.IMAGE_DATA || {};
     const keys = Object.keys(data).filter((k) => !scene.textures.exists(k));
     if (!keys.length) { done(); return; }
-    let left = keys.length;
-    let failed = false;
-    const want = new Set(keys);
-    const tick = (key) => {
-      if (failed || !want.has(key)) return;
-      want.delete(key);
-      if (--left === 0) {
-        scene.textures.off('addtexture', tick);
-        scene.textures.off('onerror', onError);
-        done();
-      }
-    };
-    scene.textures.on('addtexture', tick);
-    const onError = key => {
-      if (failed || !want.has(key)) return;
-      failed = true;
-      scene.textures.off('addtexture', tick);
+    const pending = new Set(keys);
+    let finished = false;
+    const clear = () => {
+      scene.textures.off('addtexture', onAdded);
       scene.textures.off('onerror', onError);
+      clearInterval(watchdog);
+    };
+    const complete = () => {
+      if (finished) return;
+      finished = true;
+      clear();
+      done();
+    };
+    const fail = () => {
+      if (finished) return;
+      finished = true;
+      clear();
       window.dispatchEvent(new Event('game-load-error'));
     };
+    const onAdded = key => {
+      pending.delete(key);
+      if (!pending.size) complete();
+    };
+    const onError = key => { if (pending.has(key)) fail(); };
+    scene.textures.on('addtexture', onAdded);
     scene.textures.on('onerror', onError);
-    keys.forEach((k) => scene.textures.addBase64(k, data[k]));
+    // Событие addtexture иногда теряется в браузере: проверяем сами готовые текстуры.
+    const deadline = performance.now() + 30000;
+    const watchdog = setInterval(() => {
+      for (const key of pending) if (scene.textures.exists(key)) pending.delete(key);
+      if (!pending.size) complete();
+      else if (performance.now() > deadline) fail();
+    }, 100);
+    keys.forEach((key) => scene.textures.addBase64(key, data[key]));
   },
 };
 
