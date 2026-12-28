@@ -2,7 +2,7 @@
 // В отчёте «Содержание → Популярное» #progress/... показывает уникальных
 // посетителей, дошедших до каждого этапа и прошедших игру.
 GS.Analytics = (() => {
-  const COUNTER_ID = 0;
+  const COUNTER_ID = 116083383;
   const stages = [
     'level1', 'level2', 'cdn', 'suno', 'pizza', 'pizzaBoss',
     'church', 'churchBoss', 'space', 'boss',
