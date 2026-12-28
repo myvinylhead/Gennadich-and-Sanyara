@@ -10,6 +10,7 @@ GS.EndingScene = class EndingScene extends Phaser.Scene {
     if (!preview) {
       GS.Save.data.finished = true;
       GS.Save.write();
+      GS.Analytics.finished();
     }
     this.controls = new GS.Controls(this, 1);
     this.cameras.main.setBackgroundColor('#000000');

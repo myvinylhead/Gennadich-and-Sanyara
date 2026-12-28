@@ -30,6 +30,7 @@ GS.ResultsScene = class ResultsScene extends Phaser.Scene {
     const prevBest = GS.Save.data.best[st.levelId];
     if (GS.QUERY.move!=='victory') {
       GS.Save.recordLevel(st.levelId, st.time, rank, st.stage - 1);
+      GS.Analytics.completed(st.stage);
       GS.Save.data.deaths += st.deaths;
       GS.Save.write();
     }

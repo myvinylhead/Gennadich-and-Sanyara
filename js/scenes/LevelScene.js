@@ -56,6 +56,7 @@ GS.LevelScene = class LevelScene extends Phaser.Scene {
 
   create() {
     const def = this.def;
+    GS.Analytics.stage(this.stage);
     const S = GS.session;
     GS.level = this;
     this.L = GS.parseLevel(def);

@@ -554,6 +554,7 @@ GS.ShmupScene = class ShmupScene extends Phaser.Scene {
 
   create() {
     const S = GS.session;
+    GS.Analytics.stage(this.stage);
     GS.level = this;
     this.makeArt();
     this.stats = { time: 0, kills: 0, coins: 0, coinsTotal: 0, deaths: 0, shots: 0, hits: 0, score: 0, cat: false, pizzas: 0, coffees: 0 };
